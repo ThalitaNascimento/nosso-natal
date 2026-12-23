@@ -4,11 +4,11 @@ import Phaser from 'phaser'
 import './fonts/text.css'
 const C=document.createElement('canvas')
 let g=C.getContext('2d')!
-C.width=768;C.height=360;g.imageSmoothingEnabled=false
+C.width=640;C.height=360;g.imageSmoothingEnabled=false
 const navy='#182044',gold='#ffda78',white='#fff6df',red='#be3552',sin=Math.sin,D=Math.hypot
 let time=0, mode='home',entered=0,hits:any[]=[],drag=-1,mx=0,my=0
 type Pause={mode:string,px:number,py:number,count:number,dir:number,elapsed:number}
-let fresh=()=>({outside:false,stage:0,done:[false,false,false],x:500,y:360,growth:0,decor:[] as number[][],end:false,paused:null as Pause|null})
+let fresh=()=>({outside:false,afterRescue:-1,stage:0,done:[false,false,false],x:500,y:360,growth:0,decor:[] as number[][],end:false,paused:null as Pause|null})
 let s=fresh()
 try{Object.assign(s,JSON.parse(localStorage.natal));if(s.done.some(Boolean)||s.growth)s.outside=true}catch{}
 function save(){try{localStorage.natal=JSON.stringify(s);return true}catch{return false}}
@@ -66,7 +66,7 @@ cast.src='cast.png?v='+version;bg.src='winter.png?v='+version
 let bedSound:AudioBufferSourceNode|undefined,zone='',nextBell=0
 function ambience(){
  const indoors=['wake','note','surprise','door'].includes(mode)
- const outdoors=['map','jocaBreak','hill','maze','ice','tree','lights','welcome','final'].includes(mode)
+ const outdoors=['map','hill','maze','ice','tree','lights','welcome','final'].includes(mode)
  const name=!sound||document.hidden?'':indoors?'fire':outdoors?'wind':''
  if(zone!==name){
    bedSound?.stop();bedSound=undefined;zone=''
@@ -378,6 +378,7 @@ function lightVillage(){
 
 function go(m){
  viewing=false
+ rescue=null
  sniffSpot=null
  if(m==='camera')card=undefined
 
@@ -395,25 +396,44 @@ function finish(i){
  s.done[i]=true
  if(i===1)s.stage=2
  tone(19)
- go(['snowShake','jocaBreak','summit'][i])
+ s.afterRescue=i<2?i:-1
+ go(['seed','box','summit'][i])
 }
-function jocaBreak(){
- const t=time-entered
+// The rescue beat runs in world coordinates alongside the regular followers.
+let rescue:{id:number,start:number,x:number,y:number,bx:number,by:number}|null=null
+function startRescue(){
+ const id=s.afterRescue
  const [bx,by]=bushes.reduce((best,b)=>D(b[0]-s.x,b[1]-s.y)<D(best[0]-s.x,best[1]-s.y)?b:best)
- const startX=s.x-24,startY=s.y+18
- const endX=bx+29,endY=by+7
+ rescue={id,start:time,x:s.x+(id?32:-32),y:s.y+12,bx:bx+29,by:by+7}
+ s.afterRescue=-1
+ save()
+}
+function rescuedDog(targetX,targetY){
+ const event=rescue!
+ const t=time-event.start
+ const joca=event.id===1
+ const back=joca?4.1:1.32
+ const x=joca?event.bx:event.x,y=joca?event.by:event.y
+ if(t>=back){
+   const p=clamp((t-back)/(joca?1.25:1))
+   const u=x+(targetX-x)*p,v=y+(targetY-y)*p
+   actor(event.id+2,u,v,facing(targetX-x,targetY-y),true)
+   track(event.id+1,u,v,0)
+   if(p===1){rescue=null;entered=time-3}
+   return
+ }
+ if(!joca){
+   g.save();g.translate(x,y);g.scale(.56,.56);g.translate(-242,-276)
+   snowShake(t)
+   g.restore()
+   return
+ }
  const run=clamp(t/1.1),lift=clamp((t-1.15)*5)*clamp((2.65-t)*5)
- const x=startX+(endX-startX)*run,y=startY+(endY-startY)*run
- const zoom=1.45+.45*run
- g.save()
- g.translate(320,205);g.scale(zoom,zoom)
- g.translate(-Math.min(1000-320/zoom,(s.x+bx)/2+(x-s.x)*.24),-Math.max(205/zoom,(s.y+by)/2))
- g.drawImage(village,0,0,1000,600)
- forest();daylight()
- actor(0,s.x,s.y,2,false);frost(s.x,s.y,2)
- actor(2,s.x+32,s.y+12,2,false)
- if(run<1)actor(3,x,y,facing(endX-startX,endY-startY),true)
- else{
+ if(run<1){
+   const u=event.x+(x-event.x)*run,v=event.y+(y-event.y)*run
+   const heading=facing(x-event.x,y-event.y)
+   actor(3,u,v,heading,true);track(2,u,v,heading)
+ }else{
    actor(3,x,y,6,false)
    if(lift>0){
      // Raised hind paw and a short arc toward the base of the bush.
@@ -427,13 +447,6 @@ function jocaBreak(){
      }
    }
  }
- g.restore()
- if(t>1.6){
-   panel(96,6,448,56)
-   label('Roberto',320,21,16,gold)
-   label('Ah, claro… o senhor pode fazer uma pausa, né?',320,45,16,white,0,425)
- }
- if(t>=4.45)go('box')
 }
 function skipChallenge(){
  const challenge=['maze','ice','hill'].indexOf(mode)
@@ -463,6 +476,13 @@ function controls(){
 }
 function facing(x,y){return (Math.round(Math.atan2(-x,y)*4/Math.PI)+8)%8}
 function world(dx,dy,dt){
+ if(!rescue&&s.afterRescue===1&&(dx||dy))startRescue()
+ const age=rescue?time-rescue.start:0
+ const talking=rescue?.id===1&&age>=1.1&&age<4.1
+ if(talking){
+   dx=dy=0
+   dir=facing(rescue!.bx-s.x,rescue!.by-s.y)
+ }
  const oldX=s.x,oldY=s.y
  let tx=s.x+dx*dt*103,ty=s.y+dy*dt*103
  const barriers=[[241,345,431,432],[450,56,472,139],[530,56,560,140],[190,142,273,226],[65,75,104,170],[553,109,633,190],[674,335,816,445],[371,135,442,196]]
@@ -470,6 +490,7 @@ function world(dx,dy,dt){
  if(ok(tx,s.y))s.x=tx
  if(ok(s.x,ty))s.y=ty
  const moving=s.x!==oldX||s.y!==oldY
+ if(moving&&!rescue&&s.afterRescue===0)startRescue()
  if(moving){
    dir=facing(s.x-oldX,s.y-oldY)
    trail.unshift([s.x,s.y,dir,D(s.x-oldX,s.y-oldY)])
@@ -500,7 +521,8 @@ function world(dx,dy,dt){
    }
    x+=remaining/spacing*(i?32:-32)
    y+=remaining/spacing*12
-   const phase=(time-entered)%8
+   if(rescue?.id===i){rescuedDog(x,y);continue}
+   const phase=s.afterRescue>=0||rescue?0:(time-entered)%8
    if(i===1&&phase>3&&phase<5.2&&time-affection[i]>1.65){
      const angle=(phase-3)*Math.PI*2/2.2
      x+=16*sin(angle);y+=10*(1-Math.cos(angle))
@@ -523,18 +545,24 @@ function world(dx,dy,dt){
    }
  }
  actor(0,s.x,s.y,dir,moving);frost(s.x,s.y,dir);g.restore()
- thought()
+ if(!rescue&&s.afterRescue<0)thought()
+ if(talking){
+   const top=rescue!.by+Y<120?260:12
+   panel(75,top,450,58)
+   label('Roberto',300,top+16,16,gold)
+   label('Ah, claro… o senhor pode fazer uma pausa, né?',300,top+40,16,white,0,426)
+ }
  let ready=s.done.every(Boolean)
  spots.forEach(([x,y,n],i)=>{if(i!==3||!ready)return
  if(x+X>42&&x+X<598&&y+Y>74&&y+Y<355)return;let a=x+X-320,b=y+Y-180,r=Math.max(Math.abs(a)/264,Math.abs(b)/115)
  if(y+Y<0||y+Y>360||x+X<0||x+X>640)label(n,320+a/r,180+b/r,14,gold,5)})
- panel(9,7,278,36);label(ready?'Volte à árvore para plantar':!s.done[0]?'Encontre Snow • Toque A':!s.done[1]?'Encontre Joca • Toque A':'Encontre a estrela • Toque A',148,25,15,white,0,264)
+ if(!talking){panel(9,7,278,36);label(ready?'Volte à árvore para plantar':!s.done[0]?'Encontre Snow • Toque A':!s.done[1]?'Encontre Joca • Toque A':'Encontre a estrela • Toque A',148,25,15,white,0,264)}
  controls()
- let use=()=>{if(near>=0&&s.done.slice(0,near).every(Boolean))go(['maze','ice','hill','tree'][near])}
+ let use=()=>{if(!talking&&near>=0&&s.done.slice(0,near).every(Boolean))go(['maze','ice','hill','tree'][near])}
  actions.push(()=>{
-   circle(railX,301,36,gold);circle(railX,301,34,navy);circle(railX,301,30,near>=0?red:'#56618b')
-   label('A',railX,301,25);hits.push([railX,301,78,78,use])
- if(near>=0)label(!s.done.slice(0,near).every(Boolean)?'Siga a missão':spots[near][2],railX,244,14,white,4,110)
+   circle(controlX,301,36,gold);circle(controlX,301,34,navy);circle(controlX,301,30,near>=0?red:'#56618b')
+   label('A',controlX,301,25);hits.push([controlX,301,78,78,use])
+ if(near>=0)label(!s.done.slice(0,near).every(Boolean)?'Siga a missão':spots[near][2],controlX,244,14,white,4,94)
  })
 }
 const maze=['.#.............#...', '.#.###.#######.###.', '.#...#...#...#...#.', '.###.###.#.#.###.#.', '.#.....#.#.#.....#.', '.#######.###.#.#.#.', '...#.....#...#.#.#.', '##.#.#####...###.#.', '.#...#.....#.#...#.', '.#####.###.#.#.###.', '...#.......#.#.#...', '.###.#####.###.###.', '.........#.........']
@@ -906,20 +934,17 @@ function group(t=1){
  actor(0,296,271,0,false,1.8);actor(1,343+(1-t)*56-(mode==="home"?0:12*t),271,t<1?2:0,t<1,1.8)
  dog(0,229,279,0,false,1.72);dog(1,404,279,0,false,1.65)
 }
-const railX=704
+const controlX=588
 let actions:(()=>void)[]=[]
 function action(text:string,y:number,fn:()=>void,color=red){
  actions.push(()=>{
-   const lines=text.length>12?text.split(' '):[text]
-   panel(649,y-20,110,40,color)
-   lines.forEach((line,i)=>label(line,railX,y+(i-(lines.length-1)/2)*15,15,white,0,102))
-   hits.push([railX,y,110,42,fn])
+   const lines=text.length>10?text.split(' '):[text]
+   panel(controlX-45,y-20,90,40,color)
+   lines.forEach((line,i)=>label(line,controlX,y+(i-(lines.length-1)/2)*15,14,white,0,82))
+   hits.push([controlX,y,90,42,fn])
  })
 }
-function rail(){
- rect(640,0,128,360,'#10152f')
- rect(640,0,3,360,'#b06e46');rect(643,0,1,360,gold)
- for(let j=0;j<6;j++)rect(651,54+50*j,106,1,'#242e50')
+function drawControls(){
  for(const draw of actions)draw()
 }
 function frost(x,y,d,size=1){
@@ -935,10 +960,8 @@ function frost(x,y,d,size=1){
  }
  g.restore()
 }
-function snowShake(){
- const t=time-entered
+function snowShake(t:number){
  const k=clamp((t-.18)/1.2),strength=sin(k*Math.PI)
- actor(0,338,270,2,false,1.78)
  g.save();g.translate(242+sin(t*40)*5*strength,276)
  g.rotate(sin(t*35)*.15*strength)
  actor(2,0,0,0,false,2.25)
@@ -951,7 +974,7 @@ function snowShake(){
    const y=246-j%5*6-(70+j%6*18)*p+152*p*p
    rect(x,y,3+j%3,3+j%3,white);g.restore()
  }
- if(t>1.95)go('seed')
+
 }
 
 function render(dt){
@@ -980,8 +1003,6 @@ function render(dt){
    if(mode==='summit')star(320,176,12)
    dialogue()
  }
- else if(mode==='snowShake')snowShake()
- else if(mode==='jocaBreak')jocaBreak()
  else if(mode==='map')world(dx,dy,dt)
  else if(['maze','ice','hill'].includes(mode))puzzles(dx,dy,dt)
  else if(mode==='tree')tree()
@@ -991,7 +1012,7 @@ function render(dt){
  if(mode==='final'){
  if(t>2){label('Feliz Natal, Roberto!',320,87,30,gold,6);action('Abrir carta',330,()=>go('letter'))}
  }else if(mode==='letter'){
- panel(32,4,560,194)
+ panel(6,4,550,194)
  const lines=[
    'Meu amor,',
    'Se a vida fosse um jogo, eu escolheria você em todas as partidas.',
@@ -1005,7 +1026,7 @@ function render(dt){
  ]
  lines.forEach((line,i)=>{
    const accent=i===0||i===lines.length-1
-   label(line,320,[20,42,64,86,103,125,142,164,184][i],accent?17:15,accent?gold:white,0,536)
+   label(line,281,[20,42,64,86,103,125,142,164,184][i],accent?17:15,accent?gold:white,0,536)
  })
  action('Tirar foto',330,()=>go('camera'))
  }else{
@@ -1014,12 +1035,12 @@ function render(dt){
  action('Jogar de novo',330,()=>resetGame('home'),navy)
  }}
  if(!['wake','note','surprise','door','photo','credits','letter'].includes(mode))snow()
- if(mode==='wake'&&time-entered<1){rail();return}
+ if(mode==='wake'&&time-entered<1){drawControls();return}
  skipChallenge()
  if(statusText())label(statusText(),320,159,15,gold,4)
  if(!resetPrompt&&!screenHelp){
    actions.push(()=>{
-     button(sound?'♫':'×',railX,30,72,()=>{sound=!sound;if(!sound)stopEffects()},navy)
+     button(sound?'♫':'×',controlX,30,46,()=>{sound=!sound;if(!sound)stopEffects()},navy)
      if(mode!=='home')homeButton(130)
      screenControl(80)
    })
@@ -1031,12 +1052,12 @@ function render(dt){
    label('Reiniciar tudo?',320,124,23,gold)
    label('As missões e a decoração da árvore serão apagadas.',320,161,14)
    label('Você voltará ao início da aventura.',320,183,14)
-   hits=[[384,180,768,360,()=>{}]]
+   hits=[[320,180,640,360,()=>{}]]
    actions=[]
    action('Cancelar',230,()=>resetPrompt=false,navy)
    action('Reiniciar',280,()=>resetGame('map'))
  }
- rail()
+ drawControls()
 }
 const page=document as Document & {webkitFullscreenElement?:Element,webkitExitFullscreen?:()=>void}
 const root=document.documentElement as HTMLElement & {webkitRequestFullscreen?:()=>void}
@@ -1055,15 +1076,15 @@ async function toggleScreen(){
  }catch{screenHelp=true}
 }
 function homeButton(y:number){
- button('',railX,y,72,()=>{
+ button('',controlX,y,46,()=>{
    s.paused={mode,px,py,count,dir,elapsed:time-entered}
    keys={}
    go('home')
  },navy)
- rect(railX-9,y,18,10,white)
- rect(railX+5,y-8,3,7,red)
- for(let k=0;k<6;k++)rect(railX-1-2*k,y-10+2*k,2+4*k,2,gold)
- rect(railX-3,y+3,6,7,navy)
+ rect(controlX-9,y,18,10,white)
+ rect(controlX+5,y-8,3,7,red)
+ for(let k=0;k<6;k++)rect(controlX-1-2*k,y-10+2*k,2+4*k,2,gold)
+ rect(controlX-3,y+3,6,7,navy)
 }
 let resetPrompt=false
 function resetGame(destination:'home'|'map'){
@@ -1085,9 +1106,9 @@ function continueGame(){
 function screenControl(y:number){
  const inward=full()||installed()
  if(!screenHelp){
- button('',railX,y,72,toggleScreen,navy)
+ button('',controlX,y,46,toggleScreen,navy)
  for(const a of [-1,1])for(const b of [-1,1]){
-   const x=railX+a*(inward?3:10),v=y+b*(inward?3:10)
+   const x=controlX+a*(inward?3:10),v=y+b*(inward?3:10)
    const dx=a*(inward?1:-1),dy=b*(inward?1:-1)
    for(let k=0;k<7;k++){rect(x+dx*k-1,v-1,3,3,white);rect(x-1,v+dy*k-1,3,3,white)}
  }
@@ -1098,7 +1119,7 @@ function screenControl(y:number){
  label(installed()?'Modo aplicativo':'Tela cheia indisponível neste navegador',320,119,19,gold)
  label(installed()?'Para sair, volte à tela de início do celular.':'No iPhone, abra o jogo no Safari e toque em Compartilhar.',320,158,14)
  label(installed()?'Para jogar com as barras, abra o link no navegador.':'Escolha “Adicionar à Tela de Início” e abra pelo ícone.',320,183,14)
- hits=[[384,180,768,360,()=>{}]]
+ hits=[[320,180,640,360,()=>{}]]
  action('Entendi',330,()=>screenHelp=false)
 }
 for(const event of ['fullscreenchange','webkitfullscreenchange']){
@@ -1121,7 +1142,7 @@ function input(canvas){
  else if(drag<4&&y>98&&y<252&&Math.abs(x-313)<(y-60)*.42){s.decor.push([drag,x,y]);tone(15);save()}
  drag=-1}
  }
- onkeydown=e=>{keys[e.key]=true;if(e.key===' ')hits.find(h=>h[0]===railX&&h[1]===301)?.[4]()}
+ onkeydown=e=>{keys[e.key]=true;if(e.key===' ')hits.find(h=>h[0]===controlX&&h[1]===301)?.[4]()}
  onkeyup=e=>{keys[e.key]=false;lock=time}
  onblur=()=>{keys={};stick=-1;jx=jy=0}
 }
@@ -1147,7 +1168,7 @@ function checkpoint(){
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='map')save()})
 const refreshGame=watchUpdates(checkpoint)
 Promise.all([cabin.decode(),village.decode(),cast.decode(),bg.decode(),document.fonts.load('500 16px "Natal Pixel"'),document.fonts.load('700 16px "Natal Pixel"')]).then(()=>{
- new Phaser.Game({type:Phaser.CANVAS,width:768,height:360,pixelArt:true,scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},audio:{noAudio:true},scene:{
+ new Phaser.Game({type:Phaser.CANVAS,width:640,height:360,pixelArt:true,scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},audio:{noAudio:true},scene:{
  create(){this.textures.addCanvas('frame',C);this.add.image(0,0,'frame').setOrigin(0);input(this.game.canvas)},
  update(_,ms){render(Math.min(ms/1000,.05))}
  }})
