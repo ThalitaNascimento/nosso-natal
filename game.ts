@@ -257,7 +257,7 @@ function album(){
    panel(94,24,440,252)
    label('Um Natal Só Nosso',314,61,26,gold)
    ;['Protagonista — Roberto','Direção — Thalita','Supervisão — Snow e Joca','Produzido com amor pela sua gatita. ♥','Dezembro de 2026'].forEach((l,i)=>label(l,314,104+i*34,17,i===3?gold:white))
-   action('Missão final',330,()=>go('gift'))
+   action('MISSÃO FINAL',330,()=>go('gift'))
  }
 }
 
@@ -970,7 +970,11 @@ function action(text:string,y:number,fn:()=>void,color=red){
      text==='Rever final'?['Rever','Final']:
      text.length>10?text.split(/ (?!.* )/):[text]
    panel(controlX-45,y-20,90,40,color)
-   lines.forEach((line,i)=>label(line,controlX,y+(i-(lines.length-1)/2)*15,14,white,0,82))
+   if(text==='MISSÃO FINAL'){
+     // Separate glyphs prevent the font from combining F and I.
+     lines.forEach((line,row)=>Array.from(line).forEach((letter,col)=>
+       label(letter,controlX+(col-(line.length-1)/2)*12,y-7+row*15,14)))
+   }else lines.forEach((line,i)=>label(line,controlX,y+(i-(lines.length-1)/2)*15,14,white,0,82))
    hits.push([controlX,y,90,42,fn])
  })
 }
