@@ -252,12 +252,12 @@ function album(){
    g.save();g.translate(310,150+80*(1-clamp(t*2))**2);g.rotate(-.035)
    g.drawImage(picture(),-216,-132,432,264);g.restore()
    action('Salvar foto',280,saveCard,navy)
-   action('Créditos',330,()=>go('credits'))
+   action('Continuar',330,()=>go('credits'))
  }else{
    panel(94,24,440,252)
    label('Um Natal Só Nosso',314,61,26,gold)
    ;['Protagonista — Roberto','Direção — Thalita','Supervisão — Snow e Joca','Produzido com amor pela sua gatita. ♥','Dezembro de 2026'].forEach((l,i)=>label(l,314,104+i*34,17,i===3?gold:white))
-   action('Última missão',330,()=>go('gift'))
+   action('Missão final',330,()=>go('gift'))
  }
 }
 
@@ -743,6 +743,10 @@ function envelope(x,y){
  }
  circle(x,y+1,4,red)
 }
+function letterPaper(){
+ rect(0,0,640,360,'#1b0d27a6')
+ panel(74,23,462,312,'#fff0ce')
+}
 function morning(dx,dy,dt){
  const t=time-entered
  g.drawImage(cabin,0,0,640,360)
@@ -770,8 +774,7 @@ function morning(dx,dy,dt){
    if(t>=6.35){tone(16);go('note')}
  }else if(mode==='note'){
    actor(0,305,249,4,false,1.38)
-   rect(0,0,640,360,'#1b0d27a6')
-   panel(74,23,462,312,'#fff0ce')
+   letterPaper()
    label('Bom dia, meu amor!',305,58,22,'#a02c42')
    ;['Fui ao mercado terminar as compras da nossa ceia de Natal.',
      'A tempestade de ontem fez uma bagunça por aqui.',
@@ -1016,23 +1019,23 @@ function render(dt){
  if(mode==='final'){
  if(t>2){label('Feliz Natal, Roberto!',320,87,30,gold,6);action('Abrir carta',330,()=>go('letter'))}
  }else if(mode==='letter'){
- panel(6,4,550,194)
+ letterPaper()
+ label('Meu amor,',305,51,22,'#a02c42')
  const lines=[
-   'Meu amor,',
-   'Se a vida fosse um jogo, eu escolheria você em todas as partidas.',
-   'Amo quem você é e amo ainda mais quem somos juntos.',
+   'Se a vida fosse um jogo, eu escolheria você',
+   'em todas as partidas.',
+   'Amo quem você é e amo ainda mais',
+   'quem somos juntos.',
    'Não sei o que o futuro guarda para nós, mas espero',
    'que nunca nos falte essa cumplicidade que temos hoje.',
-   'E de uma coisa eu tenho certeza: onde quer que eu esteja,',
-   'nós sempre seremos o suficiente.',
-   'Feliz Natal, meu amor!',
-   'Te amo, sua gatita. ♥'
+   'E de uma coisa eu tenho certeza:',
+   'onde quer que eu esteja,',
+   'nós sempre seremos o suficiente.'
  ]
- lines.forEach((line,i)=>{
-   const accent=i===0||i===lines.length-1
-   label(line,281,[20,42,64,86,103,125,142,164,184][i],accent?17:15,accent?gold:white,0,536)
- })
- action('Tirar foto',330,()=>go('camera'))
+ lines.forEach((line,i)=>label(line,305,[81,101,127,147,173,193,219,239,259][i],15,navy,0,432))
+ label('Feliz Natal, meu amor!',305,285,16,navy)
+ label('Te amo, sua gatita. ♥',305,310,17,'#a02c42')
+ action('Continuar',330,()=>go('camera'))
  }else{
  panel(98,20,444,143);label('Missão especial',320,49,23,gold);label('Saia do jogo e vamos abrir nossos presentes',320,81,16);label('embaixo da nossa árvore de Natal.',320,103,16);label('Feliz Natal!',320,134,21,gold)
  action('Salvar foto',280,saveCard)
