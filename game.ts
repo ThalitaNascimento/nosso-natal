@@ -15,8 +15,8 @@ function save(){try{localStorage.natal=JSON.stringify(s);return true}catch{retur
 function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)}
 function circle(x,y,r,c){for(let i=-r;i<r;i+=2){let w=Math.round(Math.sqrt(r*r-i*i));rect(x-w,y+i,w*2,2,c)}}
 function panel(x,y,w,h,c=navy){rect(x+3,y,w-6,h+3,'#101431');rect(x,y+3,w,h-3,'#101431');rect(x+2,y+3,w-4,h-6,'#fde3ae');rect(x+4,y+5,w-8,h-10,c)}
-function label(t,x,y,z=14,c=white,edge=0,maxWidth=620){
- g.letterSpacing=z<=19?'0.85px':'0.4px'
+function label(t,x,y,z=14,c=white,edge=0,maxWidth=620,spacing=z<=19?'0.85px':'0.4px'){
+ g.letterSpacing=spacing
  g.font=(z<=16&&!edge?'500 ':'700 ')+z+'px "Natal Pixel",sans-serif';g.textAlign='center';g.textBaseline='middle'
  if(edge){g.lineJoin='round';g.strokeStyle=navy;g.lineWidth=edge;g.strokeText(t,x,y+2);g.strokeText(t,x,y)}
  g.fillStyle=c;g.fillText(t,x,y,maxWidth)
@@ -257,7 +257,7 @@ function album(){
    panel(94,24,440,252)
    label('Um Natal Só Nosso',314,61,26,gold)
    ;['Protagonista — Roberto','Direção — Thalita','Supervisão — Snow e Joca','Produzido com amor pela sua gatita. ♥','Dezembro de 2026'].forEach((l,i)=>label(l,314,104+i*34,17,i===3?gold:white))
-   action('MISSÃO FINAL',330,()=>go('gift'))
+   action('Missão final',330,()=>go('gift'))
  }
 }
 
@@ -966,15 +966,13 @@ function action(text:string,y:number,fn:()=>void,color=red){
    return
  }
  actions.push(()=>{
-   const lines=text==='Jogar de novo'?['Jogar','de novo']:
-     text==='Rever final'?['Rever','Final']:
+   const finalButton=text==='Rever final'||text==='Missão final'
+   // Prevent an fi ligature while keeping the natural glyph widths.
+   const lines=finalButton?[text.split(' ')[0],'f\u200cinal']:
+     text==='Jogar de novo'?['Jogar','de novo']:
      text.length>10?text.split(/ (?!.* )/):[text]
    panel(controlX-45,y-20,90,40,color)
-   if(text==='MISSÃO FINAL'){
-     // Separate glyphs prevent the font from combining F and I.
-     lines.forEach((line,row)=>Array.from(line).forEach((letter,col)=>
-       label(letter,controlX+(col-(line.length-1)/2)*12,y-7+row*15,14)))
-   }else lines.forEach((line,i)=>label(line,controlX,y+(i-(lines.length-1)/2)*15,14,white,0,82))
+   lines.forEach((line,i)=>label(line,controlX,y+(i-(lines.length-1)/2)*15,14,white,0,82,finalButton?'1px':'0.85px'))
    hits.push([controlX,y,90,42,fn])
  })
 }
