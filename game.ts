@@ -66,7 +66,7 @@ cast.src='cast.png?v='+version;bg.src='winter.png?v='+version
 let bedSound:AudioBufferSourceNode|undefined,zone='',nextBell=0
 function ambience(){
  const indoors=['wake','note','surprise','door'].includes(mode)
- const outdoors=['map','hill','maze','ice','tree','lights','welcome','final'].includes(mode)
+ const outdoors=['map','jocaBreak','hill','maze','ice','tree','lights','welcome','final'].includes(mode)
  const name=!sound||document.hidden?'':indoors?'fire':outdoors?'wind':''
  if(zone!==name){
    bedSound?.stop();bedSound=undefined;zone=''
@@ -391,7 +391,71 @@ function go(m){
    playEffect('bark',.26,rate*1.06,.33)
  }
  mode=m;entered=time;beat=0;stick=-1;jx=jy=count=0;drag=-1;trail=[];lock=time+.22;px=0;py=0;mazeStart=-1;if(m==='door'){px=305;py=249;dir=6}if(m==='hill'){px=320;py=298}save()}
-function finish(i){s.done[i]=true;tone(19);go(['seed','box','summit'][i])}
+function finish(i){
+ s.done[i]=true
+ if(i===1)s.stage=2
+ tone(19)
+ go(['seed','jocaBreak','summit'][i])
+}
+function jocaBreak(){
+ const t=time-entered
+ const [bx,by]=bushes.reduce((best,b)=>D(b[0]-s.x,b[1]-s.y)<D(best[0]-s.x,best[1]-s.y)?b:best)
+ const startX=s.x-24,startY=s.y+18
+ const endX=bx+29,endY=by+7
+ const run=clamp(t/1.1),lift=clamp((t-1.15)*5)*clamp((2.65-t)*5)
+ const x=startX+(endX-startX)*run,y=startY+(endY-startY)*run
+ const zoom=1.45+.45*run
+ g.save()
+ g.translate(320,184);g.scale(zoom,zoom)
+ g.translate(-((s.x+bx)/2+(x-s.x)*.24),-(s.y+by)/2)
+ g.drawImage(village,0,0,1000,600)
+ forest();daylight()
+ actor(0,s.x,s.y,2,false)
+ actor(2,s.x+32,s.y+12,2,false)
+ if(run<1)actor(3,x,y,facing(endX-startX,endY-startY),true)
+ else{
+   actor(3,x,y,6,false)
+   if(lift>0){
+     // Raised hind paw and a short arc toward the base of the bush.
+     for(let j=0;j<8;j++){
+       const u=x-6-j*lift,v=y-6-j*lift*.6
+       rect(u-2,v-2,4,5,'#342238');rect(u-1,v-1,2,3,j>4?'#daa071':'#57444c')
+     }
+     if(lift===1)for(let j=0;j<6;j++){
+       const p=(t*2.8+j/6)%1
+       rect(x-9-15*p,y-6-10*p+14*p*p,2,1,'#ffd25b')
+     }
+   }
+ }
+ g.restore()
+ if(t>=2.95)go('box')
+}
+function skipChallenge(){
+ const challenge=['maze','ice','hill'].indexOf(mode)
+ if(challenge<0&&mode!=='tree')return
+ g.save();g.globalAlpha=.86
+ rect(525,55,58,26,navy)
+ label('Pular',554,68,14)
+ g.restore()
+ hits.push([554,68,66,38,()=>{
+   if(challenge>=0)return finish(challenge)
+   if(s.growth<3){
+     s.growth=3;count=0;entered=time;save()
+     return
+   }
+   const defaults=[[0,310,115],[1,288,150],[2,331,155],[3,303,182],[0,272,217],[1,350,220]]
+   for(const item of defaults){
+     if(s.decor.length>=6)break
+     if(s.decor.every(([,x,y])=>D(item[1]-x,item[2]-y)>22))s.decor.push(item)
+   }
+   while(s.decor.length<6)s.decor.push(defaults[s.decor.length])
+   finishTree()
+ }])
+}
+function finishTree(){
+ if(s.decor.length===6)s.decor.push([])
+ s.end=true;go('lights')
+}
 function controls(){
  let x=stick<0?71:ox,y=stick<0?285:oy
  circle(x,y,46,'#16234988');circle(x,y,42,'#ffffff44');circle(x+jx*26,y+jy*26,18,'#24325ccc');circle(x+jx*26,y+jy*26,14,white)
@@ -862,6 +926,7 @@ function render(dt){
    if(mode==='summit')star(320,176,12)
    dialogue()
  }
+ else if(mode==='jocaBreak')jocaBreak()
  else if(mode==='map')world(dx,dy,dt)
  else if(['maze','ice','hill'].includes(mode))puzzles(dx,dy,dt)
  else if(mode==='tree')tree()
@@ -895,6 +960,7 @@ function render(dt){
  }}
  if(!['wake','note','surprise','door','photo','credits','letter'].includes(mode))snow()
  if(mode==='wake'&&time-entered<1)return
+ skipChallenge()
  const row=mode==='letter'?205:24
  button(sound?'♫':'×',568,row,43,()=>{sound=!sound;if(!sound)stopEffects()},navy)
  if(statusText())label(statusText(),320,159,15,gold,4)
@@ -988,7 +1054,7 @@ function input(canvas){
  canvas.onpointercancel=canvas.onpointerup=e=>{
  if(stick===e.pointerId){stick=-1;jx=jy=0;lock=time+.04}
  if(drag>=0){let [x,y]=point(e)
- if(drag===4&&D(x-313,y-67)<37){s.end=true;go('lights')}
+ if(drag===4&&D(x-313,y-67)<37)finishTree()
  else if(drag<4&&y>98&&y<252&&Math.abs(x-313)<(y-60)*.42){s.decor.push([drag,x,y]);tone(15);save()}
  drag=-1}
  }
