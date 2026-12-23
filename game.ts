@@ -195,7 +195,7 @@ function tree(){
  panel(95,4,450,36);label(message,320,22,16)
  if(s.growth<2)button(s.growth?'Regar':'Plantar',313,326,135,()=>{s.growth++;entered=time;save()})
  else if(s.growth===2){
- const preview=time-entered<4
+ const preview=time-entered<3
  label(preview?'Memorize as seis cores':'Toque nas cores de memória',320,125,16,white,4)
  seq.forEach((i,j)=>{if(preview||j<count)ornament(i,212+j*40,84);else circle(212+j*40,84,10,navy)
  if(j<count)rect(201+j*40,102,22,4,gold)})
