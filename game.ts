@@ -174,7 +174,7 @@ let viewing=false
 let card:HTMLCanvasElement|undefined
 function family(){
  actor(0,307,266,0,false,2);actor(1,348,266,0,false,2)
- actor(2,247,276,0,false,1.85);actor(3,401,276,0,false,1.88)
+ actor(2,275,277,0,false,1.85);actor(3,378,277,0,false,1.88)
 }
 function picture(){
  if(card)return card
@@ -195,10 +195,47 @@ function picture(){
  card=paper
  return card
 }
-function saveCard(){
- const link=document.createElement('a')
- link.download='Nosso-Natal-2026.png';link.href=picture().toDataURL()
- link.click()
+let sharing=false
+function photoOptions(url:string){
+ const modal=document.createElement('dialog')
+ modal.style.cssText='background:#182044;color:#fff6df;border:2px solid #ffda78;text-align:center;font:15px sans-serif;padding:10px'
+ const img=new Image()
+ img.src=url;img.alt='Um Natal Só Nosso'
+ img.style.cssText='display:block;max-width:82vw;max-height:55vh;margin:auto;touch-action:auto;user-select:auto;-webkit-user-select:auto;-webkit-touch-callout:default'
+ const note=document.createElement('p')
+ note.textContent='Toque e segure a foto para ver as opções de salvar.'
+ const download=document.createElement('a')
+ download.href=url;download.download='Nosso-Natal-2026.png';download.textContent='Baixar PNG'
+ download.style.cssText='color:#ffda78;padding:10px'
+ const close=document.createElement('button')
+ close.textContent='Voltar';close.style.cssText='padding:8px 20px'
+ close.onclick=()=>modal.close()
+ modal.onclose=()=>modal.remove()
+ modal.append(img,note,download,close);document.body.append(modal);modal.showModal()
+}
+async function saveCard(){
+ if(sharing)return
+ const url=picture().toDataURL('image/png')
+ sharing=true
+ try{
+   // Keep the native share call in the original tap on iOS.
+   if(navigator.share){
+     const bytes=Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0))
+     const file=new File([bytes],'Nosso-Natal-2026.png',{type:'image/png'})
+     const data={files:[file]}
+     if(!navigator.canShare||navigator.canShare(data)){
+       await navigator.share(data)
+       return
+     }
+   }
+   if(navigator.maxTouchPoints>0)photoOptions(url)
+   else{
+     const link=document.createElement('a')
+     link.download='Nosso-Natal-2026.png';link.href=url;link.click()
+   }
+ }catch(error){
+   if(error?.name!=='AbortError')photoOptions(url)
+ }finally{sharing=false}
 }
 function album(){
  const t=time-entered
@@ -698,17 +735,28 @@ function dialogue(){
  label(detail.slice(0,Math.max(0,Math.floor((t-1)*42))),327,111,15,white,0,385)
  button('Continuar',320,320,153,()=>go(mode==='welcome'?'final':'map'))
 }
+function groceries(x:number,y:number,front:boolean){
+ const shade=front?'#843128':'#124034'
+ rect(x-4,y,9,2,'#582d26')
+ rect(x-5,y+1,2,5,'#582d26');rect(x+3,y+1,2,5,'#582d26')
+ rect(x-9,y+5,18,14,'#371d24')
+ rect(x-8,y+6,16,12,shade)
+ rect(x-8,y+6,13,10,front?'#c64637':'#327451')
+ rect(x-8,y+6,16,2,'#f5c67c')
+ rect(x-3,y+8,2,8,gold);rect(x-6,y+11,8,2,gold)
+}
 function shopping(){
  const t=time-entered,f=clamp(t/3)
- const x=571-184*f
+ const x=Math.round(571-184*f)
+ const walking=f<1
+ const k=Math.floor(time*13)%8
+ // Match the hand and shoulder offsets of the profile walk in walk.ts.
+ const swing=walking?[3,2,0,-2,-3,-2,0,2][k]:0
+ const bob=walking&&[0,2,3,4,6,7].includes(k)?-2:0
  actor(0,286,266,6,false,1.65)
- actor(1,x,266,2,f<1,1.65)
- for(const side of [-1,1]){
-   const u=x+side*21,v=244+Math.round(2*sin(t*8)*side)
-   rect(u-5,v-6,11,7,'#884537');rect(u-3,v-4,7,5,gold)
-   rect(u-11,v,22,24,'#71352b');rect(u-9,v+1,18,21,'#e49d51')
-   rect(u-7,v+4,14,3,white);rect(u-7,v+10,14,3,red)
- }
+ groceries(x+6-Math.round(1.65*swing),246+bob,false)
+ actor(1,x,266,2,walking,1.65)
+ groceries(x-3+Math.round(1.65*swing),248+bob,true)
  for(let i=0;i<2;i++){
    const a=clamp((t-.5-i*.3)/1.5)
    dog(i,179+i*60+a*(x-207-i*4),298,6,a>0&&a<1,1.4)
@@ -748,6 +796,9 @@ function group(t=1){
    const ease=close*close*(3-2*close)
    const sway=Math.round(1.4*ease*sin((elapsed-1.2)*3))
    const x=Math.round(286+31*run+7*ease)+sway,y=673-x+2*sway
+   // Leave the shopping bags in the snow when Thalita runs to Roberto.
+   groceries(393,246+Math.round(run*2),false)
+   groceries(384,248,true)
    actor(0,x,266,6,run<1,1.65)
    actor(1,y,266,close>.63?3:2,run<1,1.65)
    if(close>.3){
