@@ -6,7 +6,8 @@ const C=document.createElement('canvas'),g=C.getContext('2d')!
 C.width=640;C.height=360;g.imageSmoothingEnabled=false
 const navy='#182044',gold='#ffda78',white='#fff6df',red='#be3552',sin=Math.sin,D=Math.hypot
 let time=0, mode='home',entered=0,hits:any[]=[],drag=-1,mx=0,my=0
-let fresh=()=>({done:[false,false,false],x:500,y:360,growth:0,decor:[] as number[][],end:false})
+type Pause={mode:string,px:number,py:number,count:number,dir:number,elapsed:number}
+let fresh=()=>({done:[false,false,false],x:500,y:360,growth:0,decor:[] as number[][],end:false,paused:null as Pause|null})
 let s=fresh()
 try{Object.assign(s,JSON.parse(localStorage.natal))}catch{}
 function save(){try{localStorage.natal=JSON.stringify(s);return true}catch{return false}}
@@ -119,7 +120,7 @@ function puzzles(dx,dy,dt){
  let y=103+i*38
  rect(120,y,400,4,'#a7bce1')
  for(let j=0;j<3;j++){
- let x=115+((time*(67+i*13)+j*160+i*17)%480)
+ let x=115+(((time-entered)*(67+i*13)+j*160+i*17)%480)
  if(i%2)x=640-x
  if(x<115||x>525)continue
  circle(x,y,14,'#617cac');circle(x,y-2,12,'#eefaff');circle(x-3,y-5,5,'white')
@@ -204,7 +205,7 @@ function render(dt){
  label(version?'v1.'+version:'dev',76,56,13,white,3)
  label('Um Natal',320,62,55,white,7);label('Só Nosso',320,117,61,gold,7)
  star(177,96,8);star(463,96,8);group()
- button(s.end?'Rever final':s.growth||s.done.some(Boolean)?'Continuar':'Começar',320,315,170,()=>go(s.end?'final':s.growth?'tree':'map'))
+ button(s.paused?'Continuar':s.end?'Rever final':s.growth||s.done.some(Boolean)?'Continuar':'Começar',320,315,170,continueGame)
  }else if(mode==='map')world(dx,dy,dt)
  else if(['maze','ice','hill'].includes(mode))puzzles(dx,dy,dt)
  else if(mode==='tree')tree()
@@ -226,6 +227,7 @@ function render(dt){
  const row=mode==='letter'?205:24
  button(sound?'♫':'×',568,row,43,()=>sound=!sound,navy)
  if(statusText())label(statusText(),320,159,15,gold,4)
+ if(mode!=='home')homeButton(row+44)
  screenControl(row)
 }
 const page=document as Document & {webkitFullscreenElement?:Element,webkitExitFullscreen?:()=>void}
@@ -243,6 +245,25 @@ async function toggleScreen(){
    else if(root.webkitRequestFullscreen)root.webkitRequestFullscreen()
    else screenHelp=true
  }catch{screenHelp=true}
+}
+function homeButton(y:number){
+ button('',614,y,43,()=>{
+   s.paused={mode,px,py,count,dir,elapsed:time-entered}
+   keys={}
+   go('home')
+ },navy)
+ rect(605,y,18,10,white)
+ rect(619,y-8,3,7,red)
+ for(let k=0;k<6;k++)rect(613-2*k,y-10+2*k,2+4*k,2,gold)
+ rect(611,y+3,6,7,navy)
+}
+function continueGame(){
+ const paused=s.paused
+ if(!paused)return go(s.end?'final':s.growth?'tree':'map')
+ s.paused=null
+ go(paused.mode)
+ px=paused.px;py=paused.py;count=paused.count;dir=paused.dir
+ entered=time-paused.elapsed
 }
 function screenControl(y:number){
  const inward=full()||installed()
