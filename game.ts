@@ -211,6 +211,7 @@ function group(t=1){
  actor(2,229,279,0,false,1.72);actor(3,404,279,0,false,1.65)
 }
 function render(dt){
+ if(screenHelp)dt=0
  hits=[];time+=dt
  if(bg.naturalWidth)g.drawImage(bg,0,0,640,360)
  let dx=jx+(keys['ArrowRight']?1:0)-(keys['ArrowLeft']?1:0),dy=jy+(keys['ArrowDown']?1:0)-(keys['ArrowUp']?1:0),r=Math.max(1,D(dx,dy))
@@ -236,8 +237,48 @@ function render(dt){
  button('Salvar foto',234,320,148,()=>{let link=document.createElement('a');link.download='Nosso-Natal.png';link.href=C.toDataURL();link.click()})
  button('Jogar de novo',403,320,160,()=>{s=fresh();go('home')},navy)
  }}
- snow();button(sound?'♫':'×',609,24,43,()=>sound=!sound,navy)
+ snow()
+ const row=mode==='letter'?205:24
+ button(sound?'♫':'×',568,row,43,()=>sound=!sound,navy)
+ screenControl(row)
 }
+const page=document as Document & {webkitFullscreenElement?:Element,webkitExitFullscreen?:()=>void}
+const root=document.documentElement as HTMLElement & {webkitRequestFullscreen?:()=>void}
+const full=()=>!!(page.fullscreenElement||page.webkitFullscreenElement)
+const installed=()=>matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone
+let screenHelp=false
+async function toggleScreen(){
+ try{
+   if(full()){
+     if(page.exitFullscreen)await page.exitFullscreen()
+     else page.webkitExitFullscreen?.()
+   }else if(installed())screenHelp=true
+   else if(root.requestFullscreen && page.fullscreenEnabled)await root.requestFullscreen({navigationUI:'hide'})
+   else if(root.webkitRequestFullscreen)root.webkitRequestFullscreen()
+   else screenHelp=true
+ }catch{screenHelp=true}
+}
+function screenControl(y:number){
+ const inward=full()||installed()
+ button('',614,y,43,toggleScreen,navy)
+ for(const a of [-1,1])for(const b of [-1,1]){
+   const x=614+a*(inward?3:10),v=y+b*(inward?3:10)
+   const dx=a*(inward?1:-1),dy=b*(inward?1:-1)
+   for(let k=0;k<7;k++){rect(x+dx*k-1,v-1,3,3,white);rect(x-1,v+dy*k-1,3,3,white)}
+ }
+ if(!screenHelp)return
+ rect(0,0,640,360,'#101632bb')
+ panel(74,87,492,184)
+ label(installed()?'Modo aplicativo':'Tela cheia indisponível neste navegador',320,119,19,gold)
+ label(installed()?'Para sair, volte à tela de início do celular.':'No iPhone, abra o jogo no Safari e toque em Compartilhar.',320,158,14)
+ label(installed()?'Para jogar com as barras, abra o link no navegador.':'Escolha “Adicionar à Tela de Início” e abra pelo ícone.',320,183,14)
+ hits=[[320,180,640,360,()=>{}]]
+ button('Entendi',320,232,125,()=>screenHelp=false)
+}
+for(const event of ['fullscreenchange','webkitfullscreenchange']){
+ document.addEventListener(event,()=>requestAnimationFrame(()=>window.dispatchEvent(new Event('resize'))))
+}
+document.addEventListener('webkitfullscreenerror',()=>screenHelp=true)
 function point(e){let b=e.target.getBoundingClientRect();return [(e.clientX-b.left)*640/b.width,(e.clientY-b.top)*360/b.height]}
 function input(canvas){
  canvas.onpointerdown=e=>{
