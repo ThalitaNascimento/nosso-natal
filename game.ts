@@ -7,9 +7,9 @@ C.width=640;C.height=360;g.imageSmoothingEnabled=false
 const navy='#182044',gold='#ffda78',white='#fff6df',red='#be3552',sin=Math.sin,D=Math.hypot
 let time=0, mode='home',entered=0,hits:any[]=[],drag=-1,mx=0,my=0
 type Pause={mode:string,px:number,py:number,count:number,dir:number,elapsed:number}
-let fresh=()=>({done:[false,false,false],x:500,y:360,growth:0,decor:[] as number[][],end:false,paused:null as Pause|null})
+let fresh=()=>({outside:false,stage:0,done:[false,false,false],x:500,y:360,growth:0,decor:[] as number[][],end:false,paused:null as Pause|null})
 let s=fresh()
-try{Object.assign(s,JSON.parse(localStorage.natal))}catch{}
+try{Object.assign(s,JSON.parse(localStorage.natal));if(s.done.some(Boolean)||s.growth)s.outside=true}catch{}
 function save(){try{localStorage.natal=JSON.stringify(s);return true}catch{return false}}
 function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)}
 function circle(x,y,r,c){for(let i=-r;i<r;i+=2){let w=Math.round(Math.sqrt(r*r-i*i));rect(x-w,y+i,w*2,2,c)}}
@@ -27,7 +27,7 @@ function tone(n=12,d=.17,vol=.04){
 }
 const songs=[[4,4,4,-1,4,4,4,-1,4,7,0,2,4,-1,-1,-1,5,5,5,5,5,4,4,4,4,2,2,4,2,-1,7,-1],[7,5,4,2,0,2,4,0,2,4,5,2,4,2,0,-1],[0,7,3,7,5,8,7,3,2,5,9,5,7,5,3,2],[0,5,5,5,7,9,9,9,9,7,9,10,4,7,5,-1],[7,-1,9,7,4,-1,7,-1,9,7,4,-1,14,14,11,-1,12,12,7,-1]]
 setInterval(()=>{if(document.hidden)return
- let k=['home','map','maze','ice','hill','tree','final','letter','gift'].indexOf(mode),song=songs[k<2?k:k<5?2:k===5?3:4],n=song[beat++%song.length];if(n>=0){tone(n,.55,.029);if(beat%4===1)tone(n-12,.8,.022)}},295)
+ let k=['home','map','maze','ice','hill','tree','final','letter','gift'].indexOf(mode),song=songs[k<0?1:k<2?k:k<5?2:k===5?3:4],n=song[beat++%song.length];if(n>=0){tone(n,.55,.029);if(beat%4===1)tone(n-12,.8,.022)}},295)
 let village=new Image();village.src='map.png?v='+version
 let cast=new Image(),bg=new Image()
 cast.src='cast.png?v='+version;bg.src='winter.png?v='+version
@@ -56,8 +56,8 @@ function snow(){for(let i=1;i<105;i++)rect((i*137+sin(time+i)*8)%640,(i*97+time*
 let mazeX=0,mazeY=0,mazeStart=-1
 let stick=-1,ox=0,oy=0,jx=0,jy=0,keys={},dir=0,px=0,py=0,count=0,lock=0,trail:any[]=[]
 const spots=[[158,150,'Snow'],[849,172,'Joca'],[500,85,'Estrela'],[500,476,'Árvore']]
-function go(m){mode=m;entered=time;beat=0;stick=-1;jx=jy=count=0;drag=-1;trail=[];lock=time+.22;px=0;py=0;mazeStart=-1;if(m==='hill'){px=320;py=298}save()}
-function finish(i){s.done[i]=true;tone(19);go('map')}
+function go(m){mode=m;entered=time;beat=0;stick=-1;jx=jy=count=0;drag=-1;trail=[];lock=time+.22;px=0;py=0;mazeStart=-1;if(m==='door'){px=305;py=249;dir=6}if(m==='hill'){px=320;py=298}save()}
+function finish(i){s.done[i]=true;tone(19);go(['seed','box','summit'][i])}
 function controls(){
  let x=stick<0?71:ox,y=stick<0?285:oy
  circle(x,y,46,'#16234988');circle(x,y,42,'#ffffff44');circle(x+jx*26,y+jy*26,18,'#24325ccc');circle(x+jx*26,y+jy*26,14,white)
@@ -78,7 +78,7 @@ function world(dx,dy,dt){
  }
  let X=Math.round(Phaser.Math.Clamp(320-s.x,-360,0)),Y=Math.round(Phaser.Math.Clamp(180-s.y,-240,0))
  g.save();g.translate(X,Y);g.drawImage(village,0,0,1000,600)
- pine(500,476,54)
+ tracks();pine(500,476,54)
  let near=-1
  spots.forEach(([x,y,name],i)=>{
  if(s.done[i])return
@@ -104,14 +104,41 @@ function world(dx,dy,dt){
  spots.forEach(([x,y,n],i)=>{if(s.done[i]||i===3&&!ready)return
  if(x+X>42&&x+X<598&&y+Y>74&&y+Y<355)return;let a=x+X-320,b=y+Y-180,r=Math.max(Math.abs(a)/264,Math.abs(b)/115)
  if(y+Y<0||y+Y>360||x+X<0||x+X>640)label(n,320+a/r,180+b/r,14,gold,5)})
- panel(9,7,364,36);label(ready?'Volte à árvore para plantar':'Explore a vila   •   '+s.done.filter(Boolean).length+'/3   •   Chegue perto e toque A',191,25,14)
+ panel(9,7,364,36);label(ready?'Volte à árvore para plantar':!s.done[0]?'Siga as pegadas até Snow e toque A':!s.done[1]?'Encontre Joca no lago e toque A':'Busque a estrela na montanha • A',191,25,14)
  controls()
- let use=()=>{if(near>=0&&(near<3||ready))go(['maze','ice','hill','tree'][near])}
+ let use=()=>{if(near>=0&&s.done.slice(0,near).every(Boolean))go(['maze','ice','hill','tree'][near])}
  circle(570,282,33,navy);circle(570,282,29,near>=0?red:'#56618b');label('A',570,282,25);hits.push([570,282,75,75,use])
- if(near>=0)label(near===3&&!ready?'Conclua as 3 missões':spots[near][2],551,231,14,white,4)
+ if(near>=0)label(!s.done.slice(0,near).every(Boolean)?'Siga a missão':spots[near][2],551,231,14,white,4)
 }
 const maze=['.#.............#...', '.#.###.#######.###.', '.#...#...#...#...#.', '.###.###.#.#.###.#.', '.#.....#.#.#.....#.', '.#######.###.#.#.#.', '...#.....#...#.#.#.', '##.#.#####...###.#.', '.#...#.....#.#...#.', '.#####.###.#.#.###.', '...#.......#.#.#...', '.###.#####.###.###.', '.........#.........']
 const lake=['.#.####....', '..#.#.##...', '#...##....#', '#..........', '...####....', '..#....#...', '##.....#.##', '..#.#......', '#...#..##..']
+const lakes=[
+ ['..#.......#','......#....','#..#...#...','..#..##..#.','....#..##..','..#..#....#','........#..','.......##.#','...#.......'],
+ ['.##..#.#..#','..#....#.#.','..#.#...#..','#...###..#.','.#..###....','..###..#.#.','..#........','.#..#..#...','.#.........'],
+ lake
+]
+const switches=[[3,3],[4,1],[7,4]]
+const cracks=[[0,5],[3,4],[5,2],[8,6],[6,0]]
+let iceError='',errorUntil=0
+function retryIce(reason=''){
+ px=py=count=0;entered=time;lock=time+.3
+ iceError=reason;errorUntil=time+1.4
+ if(reason)tone(-9)
+}
+function iceLanding(){
+ if(s.stage===1){
+   const j=switches.findIndex(([x,y])=>px===x&&py===y)
+   if(j===count){count++;tone(14)}
+   else if(j>count)return retryIce('Ordem incorreta')
+ }
+ if(s.stage===2)count++
+ if(px===10&&py===8){
+   if(s.stage===1&&count<3)return retryIce('Faltam interruptores')
+   if(s.stage===2)return finish(1)
+   s.stage++;tone(18);go('ice');return
+ }
+ if(s.stage===2&&count>=18)retryIce('Sem movimentos')
+}
 const bells=[[0,12],[18,0],[8,6]]
 function bell(x,y){
  rect(x-2,y-8,4,3,navy);rect(x-6,y-5,12,10,navy)
@@ -120,10 +147,10 @@ function bell(x,y){
 }
 function restoreBoard(){
  // Older saves use different walls and goals.
- if((mode==='maze'||mode==='ice')&&(mode==='ice'?lake:maze)[py]?.[px]!=='.')px=py=count=0
+ if((mode==='maze'||mode==='ice')&&(mode==='ice'?lakes[s.stage]:maze)[py]?.[px]!=='.')px=py=count=0
 }
 function puzzles(dx,dy,dt){
- const ice=mode==='ice',hill=mode==='hill',grid=ice?lake:maze
+ const ice=mode==='ice',hill=mode==='hill',grid=ice?lakes[s.stage]:maze
  g.drawImage(village,0,0,640,360);rect(112,43,416,291,ice?"#6899c8":"#c2d4f6")
  if(hill){
  for(let i=0;i<5;i++){
@@ -154,10 +181,29 @@ function puzzles(dx,dy,dt){
  else if(ice)rect(x-13,y-13,14,2,'#c2f5ff')
  else if((a+b)%2===0){rect(x-5,y,4,6,'#b6c9ec');rect(x+3,y-5,4,6,'#b6c9ec')}
  }))
+ if(ice&&s.stage===1){
+   switches.forEach(([a,b],j)=>{
+     circle(x0+n*a,y0+n*b,13,j<count?'#208067':navy)
+     label(j+1,x0+n*a,y0+n*b,17,gold)
+   })
+   for(const [a,b] of cracks){
+     const x=x0+n*a,y=y0+n*b
+     for(let k=0;k<6;k++)rect(x+(k%3)*3-5,y-12+4*k,5,5,'#603575')
+   }
+ }
  if(!ice)bells.forEach(([a,b],j)=>{
    if(!(count&(1<<j)))bell(x0+a*n,y0+b*n)
  })
  let endX=grid[0].length-1,endY=grid.length-1
+ if(ice){
+   const x=x0+n*10,y=y0+n*8
+   if(s.stage===0){circle(x-4,y-4,7,gold);circle(x-4,y-4,3,navy);rect(x,y,4,12,gold);rect(x,y+8,9,4,gold)}
+   else star(x,y,13)
+   if(s.stage===2){
+     rect(140,330,360,4,navy);rect(140,330,360*Math.max(0,1-(time-entered)/45),4,gold)
+     if(time-entered>=45)retryIce('O lago congelou!')
+   }
+ }
  actor(ice?3:2,x0+n*endX+(ice?38:0),y0+n*endY+10,0,false,ice?1:.8)
  if(ice){circle(x0+n*px,y0+n*py,11,red);circle(x0+n*px-3,y0+n*py-3,4,gold)}
  else {
@@ -167,18 +213,29 @@ function puzzles(dx,dy,dt){
  if((dx||dy)&&time>lock){
  let a=Math.abs(dx)>Math.abs(dy)?Math.sign(dx):0,b=a?0:Math.sign(dy);dir=facing(a,b)
  if(!ice&&grid[py+b]?.[px+a]==='.'){mazeX=px;mazeY=py;mazeStart=time}
- while(grid[py+b]?.[px+a]==='.'){px+=a;py+=b;if(!ice)break}
+ const oldX=px,oldY=py
+ let broken=false
+ while(grid[py+b]?.[px+a]==='.'){
+   px+=a;py+=b;if(!ice)break
+   if(s.stage===1&&cracks.some(([x,y])=>x===px&&y===py)){broken=true;break}
+ }
  tone(ice?9:-4,.07);lock=time+(ice?.32:.155)
  if(!ice)bells.forEach(([x,y],j)=>{
    if(px===x&&py===y&&!(count&(1<<j))){count|=1<<j;tone(17)}
  })
- if(px===endX&&py===endY&&(ice||count===7))finish(ice?1:0)
+ if(ice){
+   if(broken)retryIce('Gelo quebrado!')
+   else if(px!==oldX||py!==oldY)iceLanding()
+ }else if(px===endX&&py===endY&&count===7)finish(0)
  }
- if(ice)button('Reiniciar',573,223,104,()=>{px=py=0})
+ if(ice){
+   button('Reiniciar',573,223,104,()=>retryIce())
+   if(time<errorUntil&&iceError)label(iceError,320,188,20,white,5)
+ }
  }
  controls();panel(99,5,442,36)
  const total=[1,2,4].filter(bit=>count&bit).length
- label(hill?(count===3?'Pegue a estrela!':'Desvie das bolas e pegue os sinos • '+total+'/2'):ice?'Deslize a bola até Joca • ela só para em obstáculos':count===7?'Encontre Snow!':'Pegue os sinos e encontre Snow • '+total+'/3',320,23,15)
+ label(hill?(count===3?'Pegue a estrela!':'Desvie das bolas e pegue os sinos • '+total+'/2'):ice?['1/3  Deslize a bola até a chave do Joca','2/3  Pare em 1, 2, 3 e na estrela • evite as rachaduras','3/3  Salve Joca • '+(18-count)+' jogadas • '+Math.ceil(45-time+entered)+'s'][s.stage]:count===7?'Encontre Snow!':'Pegue os sinos e encontre Snow • '+total+'/3',320,23,15)
  button('Voltar',48,23,82,()=>go('map'))
 }
 function ornament(i,x,y){
@@ -218,8 +275,130 @@ function tree(){
  if(drag>=0)ornament(drag,mx,my)
  }
 }
+const cabin=new Image()
+cabin.src='cabin.png?v='+version
+const clamp=(value:number)=>Math.max(0,Math.min(1,value))
+function envelope(x,y){
+ rect(x-14,y-9,28,19,'#672d35');rect(x-13,y-8,26,16,white)
+ for(let i=0;i<7;i++){
+   rect(x-12+i*2,y-7+i,2,2,'#cd9963')
+   rect(x+10-i*2,y-7+i,2,2,'#cd9963')
+ }
+ circle(x,y+1,4,red)
+}
+function morning(dx,dy,dt){
+ const t=time-entered
+ g.drawImage(cabin,0,0,640,360)
+ if(mode==='wake'){
+   if(t<3.2){
+     const sit=clamp((t-2.4)/.8)
+     g.save();g.beginPath();g.rect(150,100,85,83);g.clip()
+     actor(0,186,218-18*sit,0,false,1.38)
+     g.restore()
+     if(t<2.2)label('z Z',213,144-5*sin(t*3),14,white,3)
+   }else if(t<4){
+     const hop=clamp((t-3.2)/.8)
+     actor(0,186+66*hop,201+40*hop-24*sin(hop*Math.PI),6,true,1.38)
+   }else{
+     const walk=clamp((t-4)/1.3)
+     actor(0,252+53*walk,241+8*walk,walk<1?6:4,walk<1,1.38)
+   }
+   const pick=clamp((t-5.45)/.5)
+   envelope(305+16*pick,170+39*pick)
+   g.globalAlpha=1-clamp((t-.35)/2.4)
+   rect(0,0,640,360,'#060617');g.globalAlpha=1
+   if(t>1)button('Pular',62,26,91,()=>go('note'),navy)
+   if(t>=6.35){tone(16);go('note')}
+ }else if(mode==='note'){
+   actor(0,305,249,4,false,1.38)
+   rect(0,0,640,360,'#1b0d27a6')
+   panel(74,23,462,312,'#fff0ce')
+   label('Bom dia, meu amor!',305,58,22,'#a02c42')
+   ;['Fui ao mercado terminar as compras da nossa ceia de Natal.',
+     'A tempestade de ontem fez uma bagunça por aqui.',
+     'O Snow e o Joca saíram para procurar nossas coisas',
+     'de Natal e ainda não voltaram.',
+     'Você pode encontrá-los e me ajudar a preparar',
+     'nossa árvore enquanto estou fora?',
+     'Prometo trazer algo gostoso para você!'].forEach((line,j)=>
+       label(line,305,94+j*20+Math.floor((j+2)/3)*6,13,navy))
+   label('Te amo, Thalita ♥',305,261,17,'#a02c42')
+   button('Guardar bilhete',305,300,184,()=>go('door'))
+ }else{
+   const leave=()=>{s.outside=true;s.x=355;s.y=460;dir=0;go('map')}
+   if(count){
+     const dist=D(527-px,193-py)
+     if(dist<5){leave();return}
+     dx=(527-px)/dist;dy=(193-py)/dist
+   }
+   px=Phaser.Math.Clamp(px+dx*dt*130,249,570)
+   py=Phaser.Math.Clamp(py+dy*dt*130,px<365?243:200,px>450?269:325)
+   if(D(527-px,193-py)<25){leave();return}
+   if(dx||dy)dir=facing(dx,dy)
+   actor(0,px,py,dir,!!(dx||dy),1.38)
+   panel(114,12,368,36);label('Toque na porta ou caminhe até ela',298,30,16)
+   button('Sair',523,116+sin(t*3)*3,79,()=>count=1)
+   hits.push([523,115,112,154,()=>count=1])
+   controls()
+ }
+}
+const scenes={
+ seed:[2,'Snow','Au, au! Olha o que eu desenterrei na neve!','Snow encontrou a semente. Agora vamos ao lago!'],
+ box:[3,'Joca','Eu só fui buscar a bolinha…','Joca guardou os enfeites! Falta a estrela da montanha.'],
+ summit:[0,'Roberto','Achei a estrela!','Hora de voltar para casa e montar a árvore.'],
+ welcome:[1,'Thalita','Voltei, amor! Trouxe tudo para a nossa ceia!','Você conseguiu… A árvore ficou linda! ♥']
+}
+function dialogue(){
+ const [who,name,line,detail]=scenes[mode]
+ const t=time-entered
+ panel(47,24,490,121)
+ actor(who,99,120,0,false,who>=2?2:1.5)
+ label(name,327,51,19,gold)
+ label(line.slice(0,Math.floor(t*42)),327,82,14)
+ label(detail.slice(0,Math.max(0,Math.floor((t-1)*42))),327,111,13)
+ button('Continuar',320,320,153,()=>go(mode==='welcome'?'final':'map'))
+}
+function shopping(){
+ const t=time-entered,f=clamp(t/3)
+ const x=571-184*f
+ actor(0,286,266,6,false,1.65)
+ actor(1,x,266,2,f<1,1.65)
+ for(const side of [-1,1]){
+   const u=x+side*21,v=244+Math.round(2*sin(t*8)*side)
+   rect(u-5,v-6,11,7,'#884537');rect(u-3,v-4,7,5,gold)
+   rect(u-11,v,22,24,'#71352b');rect(u-9,v+1,18,21,'#e49d51')
+   rect(u-7,v+4,14,3,white);rect(u-7,v+10,14,3,red)
+ }
+ for(let i=0;i<2;i++){
+   const a=clamp((t-.5-i*.3)/1.5)
+   actor(2+i,179+i*60+a*(x-207-i*4),298,6,a>0&&a<1,1.4)
+ }
+ if(f===1)dialogue()
+ else button('Pular',65,26,88,()=>{entered=time-3},navy)
+}
+function tracks(){
+ if(s.done[0])return
+ const path=[[355,460],[220,456],[148,353],[158,150]]
+ for(let i=1;i<path.length;i++){
+   const [x,y]=path[i-1],[u,v]=path[i]
+   const n=Math.round(D(x-u,y-v)/23)
+   for(let j=0;j<n;j++){
+     const a=x+(u-x)*j/n+(j%2?4:-4),b=y+(v-y)*j/n
+     circle(a,b,3,'#585784')
+     for(let k=-1;k<=1;k++)rect(a+k*3-1,b-5+Math.abs(k),2,2,'#585784')
+   }
+ }
+}
+
 function group(t=1){
- actor(0,296,271,0,false,1.8);actor(1,343+(1-t)*182-(mode==="home"?0:12*t),271,t<1?2:0,t<1,1.8)
+ if(mode==='final'&&t<1){
+   actor(0,286+10*t,266+5*t,6,true,1.65+.15*t)
+   actor(1,387-56*t,266+5*t,2,true,1.65+.15*t)
+   actor(2,359-130*t,298-19*t,2,true,1.4+.32*t)
+   actor(3,415-11*t,298-19*t,4,true,1.4+.25*t)
+   return
+ }
+ actor(0,296,271,0,false,1.8);actor(1,343+(1-t)*56-(mode==="home"?0:12*t),271,t<1?2:0,t<1,1.8)
  actor(2,229,279,0,false,1.72);actor(3,404,279,0,false,1.65)
 }
 function render(dt){
@@ -233,10 +412,19 @@ function render(dt){
  label(version?'v1.'+version:'dev',76,56,13,white,3)
  label('Um Natal',320,62,55,white,7);label('Só Nosso',320,117,61,gold,7)
  star(177,96,8);star(463,96,8);group()
- if(s.paused||s.end||s.growth||s.done.some(Boolean))
+ if(s.outside||s.paused||s.end||s.growth||s.done.some(Boolean))
    button('Reiniciar tudo',510,315,166,()=>resetPrompt=true,navy)
- button(s.paused?'Continuar':s.end?'Rever final':s.growth||s.done.some(Boolean)?'Continuar':'Começar',320,315,170,continueGame)
- }else if(mode==='map')world(dx,dy,dt)
+ button(s.paused?'Continuar':s.end?'Rever final':s.outside||s.growth||s.done.some(Boolean)?'Continuar':'Começar',320,315,170,continueGame)
+ }else if(['wake','note','door'].includes(mode))morning(dx,dy,dt)
+ else if(mode==='welcome')shopping()
+ else if(mode in scenes){
+   actor(0,320,271,0,false,1.8)
+   actor(2,250,279,0,false,1.72)
+   if(mode!=='seed')actor(3,390,279,0,false,1.65)
+   if(mode==='summit')star(320,176,12)
+   dialogue()
+ }
+ else if(mode==='map')world(dx,dy,dt)
  else if(['maze','ice','hill'].includes(mode))puzzles(dx,dy,dt)
  else if(mode==='tree')tree()
  else{
@@ -253,7 +441,8 @@ function render(dt){
  button('Salvar foto',234,320,148,()=>{let link=document.createElement('a');link.download='Nosso-Natal.png';link.href=C.toDataURL();link.click()})
  button('Jogar de novo',403,320,160,()=>resetGame('home'),navy)
  }}
- snow()
+ if(!['wake','note','door'].includes(mode))snow()
+ if(mode==='wake'&&time-entered<1)return
  const row=mode==='letter'?205:24
  button(sound?'♫':'×',568,row,43,()=>sound=!sound,navy)
  if(statusText())label(statusText(),320,159,15,gold,4)
@@ -304,11 +493,11 @@ function resetGame(destination:'home'|'map'){
  s=fresh()
  keys={}
  dir=0
- go(destination)
+ go(destination==='map'?'wake':'home')
 }
 function continueGame(){
  const paused=s.paused
- if(!paused)return go(s.end?'final':s.growth?'tree':'map')
+ if(!paused)return go(s.end?'welcome':s.growth?'tree':s.outside?'map':'wake')
  s.paused=null
  go(paused.mode)
  px=paused.px;py=paused.py;count=paused.count;dir=paused.dir
@@ -347,7 +536,7 @@ function input(canvas){
  canvas.onpointercancel=canvas.onpointerup=e=>{
  if(stick===e.pointerId){stick=-1;jx=jy=0;lock=time+.04}
  if(drag>=0){let [x,y]=point(e)
- if(drag===4&&D(x-313,y-67)<37){s.end=true;go('final')}
+ if(drag===4&&D(x-313,y-67)<37){s.end=true;go('welcome')}
  else if(drag<4&&y>98&&y<252&&Math.abs(x-313)<(y-60)*.42){s.decor.push([drag,x,y]);tone(15);save()}
  drag=-1}
  }
@@ -376,7 +565,7 @@ function checkpoint(){
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='map')save()})
 const refreshGame=watchUpdates(checkpoint)
-Promise.all([village.decode(),cast.decode(),bg.decode(),document.fonts.load('700 16px "Pixelify Sans"')]).then(()=>{
+Promise.all([cabin.decode(),village.decode(),cast.decode(),bg.decode(),document.fonts.load('700 16px "Pixelify Sans"')]).then(()=>{
  new Phaser.Game({type:Phaser.CANVAS,width:640,height:360,pixelArt:true,scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},audio:{noAudio:true},scene:{
  create(){this.textures.addCanvas('frame',C);this.add.image(0,0,'frame').setOrigin(0);input(this.game.canvas)},
  update(_,ms){render(Math.min(ms/1000,.05))}
