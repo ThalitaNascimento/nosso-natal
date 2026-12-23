@@ -205,6 +205,8 @@ function render(dt){
  label(version?'v1.'+version:'dev',76,56,13,white,3)
  label('Um Natal',320,62,55,white,7);label('Só Nosso',320,117,61,gold,7)
  star(177,96,8);star(463,96,8);group()
+ if(s.paused||s.end||s.growth||s.done.some(Boolean))
+   button('Reiniciar tudo',510,315,166,()=>resetPrompt=true,navy)
  button(s.paused?'Continuar':s.end?'Rever final':s.growth||s.done.some(Boolean)?'Continuar':'Começar',320,315,170,continueGame)
  }else if(mode==='map')world(dx,dy,dt)
  else if(['maze','ice','hill'].includes(mode))puzzles(dx,dy,dt)
@@ -221,7 +223,7 @@ function render(dt){
  }else{
  panel(98,20,444,143);label('Missão especial',320,49,23,gold);label('Saia do jogo e vamos abrir nossos presentes',320,81,16);label('embaixo da nossa árvore de Natal.',320,103,16);label('Feliz Natal!',320,134,21,gold)
  button('Salvar foto',234,320,148,()=>{let link=document.createElement('a');link.download='Nosso-Natal.png';link.href=C.toDataURL();link.click()})
- button('Jogar de novo',403,320,160,()=>{s=fresh();go('home')},navy)
+ button('Jogar de novo',403,320,160,()=>resetGame('home'),navy)
  }}
  snow()
  const row=mode==='letter'?205:24
@@ -229,6 +231,16 @@ function render(dt){
  if(statusText())label(statusText(),320,159,15,gold,4)
  if(mode!=='home')homeButton(row+44)
  screenControl(row)
+ if(resetPrompt){
+   rect(0,0,640,360,'#101632cc')
+   panel(96,91,448,178)
+   label('Reiniciar tudo?',320,124,23,gold)
+   label('As missões e a decoração da árvore serão apagadas.',320,161,14)
+   label('Você voltará ao início da aventura.',320,183,14)
+   hits=[[320,180,640,360,()=>{}]]
+   button('Cancelar',232,227,148,()=>resetPrompt=false,navy)
+   button('Reiniciar',408,227,148,()=>resetGame('map'))
+ }
 }
 const page=document as Document & {webkitFullscreenElement?:Element,webkitExitFullscreen?:()=>void}
 const root=document.documentElement as HTMLElement & {webkitRequestFullscreen?:()=>void}
@@ -256,6 +268,15 @@ function homeButton(y:number){
  rect(619,y-8,3,7,red)
  for(let k=0;k<6;k++)rect(613-2*k,y-10+2*k,2+4*k,2,gold)
  rect(611,y+3,6,7,navy)
+}
+let resetPrompt=false
+function resetGame(destination:'home'|'map'){
+ resetPrompt=false
+ try{sessionStorage.removeItem(resumeKey)}catch{}
+ s=fresh()
+ keys={}
+ dir=0
+ go(destination)
 }
 function continueGame(){
  const paused=s.paused
