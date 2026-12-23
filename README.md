@@ -1,4 +1,4 @@
-# Um Natal Só Nosso
+# Nosso Natal
 
 Extraia o ZIP. No Windows com Python 3 instalado, abra iniciar.bat. No Mac ou Linux use python3 servidor.py. Deixe o computador ligado e abra o endereço indicado pelo terminal no celular na mesma rede Wi-Fi. Permita a conexão apenas na rede privada de casa. Ctrl+C encerra o servidor.
 

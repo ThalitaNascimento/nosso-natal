@@ -8,7 +8,7 @@ C.width=640;C.height=360;g.imageSmoothingEnabled=false
 const navy='#182044',gold='#ffda78',white='#fff6df',red='#be3552',sin=Math.sin,D=Math.hypot
 let time=0, mode='home',entered=0,hits:any[]=[],drag=-1,mx=0,my=0
 type Pause={mode:string,px:number,py:number,count:number,dir:number,elapsed:number}
-let fresh=()=>({outside:false,afterRescue:-1,stage:0,done:[false,false,false],x:500,y:360,growth:0,decor:[] as number[][],end:false,paused:null as Pause|null})
+let fresh=()=>({outside:false,jocaPause:null as null|{bx:number,by:number,done:boolean},afterRescue:-1,stage:0,done:[false,false,false],x:500,y:360,growth:0,decor:[] as number[][],end:false,paused:null as Pause|null})
 let s=fresh()
 try{Object.assign(s,JSON.parse(localStorage.natal));if(s.done.some(Boolean)||s.growth)s.outside=true}catch{}
 function save(){try{localStorage.natal=JSON.stringify(s);return true}catch{return false}}
@@ -117,11 +117,15 @@ function forest(){
 }
 function thought(){
  const t=time-entered
- if(t<3||t>7.5)return
- const text=['Saí sem café e já tô procurando cachorro…','Snow, cadê seu cúmplice?','Dois cachorros e nenhuma pausa. Ai, ai…','Será que a gatita já tá voltando?'][s.done.filter(Boolean).length]
+ const stage=s.done.filter(Boolean).length
+ if(t<3||t>7.5||stage===2)return
+ const lines=stage===0?['Saí sem café e já preciso procurar cachorro…','Ai, ai, gatita.']:
+   [stage===1?'Snow, cadê seu cúmplice?':'Será que a gatita já tá voltando?']
  g.save();g.globalAlpha=clamp(Math.min(t-3,7.5-t)*3)
- panel(118,52,404,33);label(text,320,68,14,white,0,383)
- circle(279,91,4,navy);circle(271,100,3,navy);g.restore()
+ const height=33+(lines.length-1)*20
+ panel(118,52,404,height)
+ lines.forEach((line,i)=>label(line,320,68+i*20,14,white,0,383))
+ circle(279,58+height,4,navy);circle(271,67+height,3,navy);g.restore()
 }
 function still(i,x,y,w,h,sx,sy,sw,sh,d){
  const breath=Math.round(.82*sin(time*2.5+i*1.6)),shift=i===1&&d===0?Math.round(.8*sin(time*2)):0
@@ -189,7 +193,7 @@ function picture(){
    family()
    label('♥',329,139,23,'#ff526f',4)
    g.restore()
-   label('Um Natal Só Nosso',336,364,22,'#9b243b')
+   label('Nosso Natal',336,364,22,'#9b243b')
    label('Thalita, Roberto, Snow e Joca  •  25.12.2026',336,390,15,navy)
  }finally{g=screen}
  card=paper
@@ -200,7 +204,7 @@ function photoOptions(url:string){
  const modal=document.createElement('dialog')
  modal.style.cssText='background:#182044;color:#fff6df;border:2px solid #ffda78;text-align:center;font:15px sans-serif;padding:10px'
  const img=new Image()
- img.src=url;img.alt='Um Natal Só Nosso'
+ img.src=url;img.alt='Nosso Natal'
  img.style.cssText='display:block;max-width:82vw;max-height:55vh;margin:auto;touch-action:auto;user-select:auto;-webkit-user-select:auto;-webkit-touch-callout:default'
  const note=document.createElement('p')
  note.textContent='Toque e segure a foto para ver as opções de salvar.'
@@ -264,7 +268,9 @@ function album(){
      rect(x-1,57,2,1,white)
    }
    label('Créditos',314,61,24,white,3)
-   ;['Protagonista — Roberto','Direção — Thalita','Supervisão — Snow e Joca','Produzido com amor pela sua gatita. ♥','Dezembro de 2026'].forEach((l,i)=>label(l,314,104+i*34,17,i===3?gold:white))
+   ;['Protagonista — Roberto','Direção — Thalita','Supervisão — Snow e Joca',
+     'Produzido com amor e alguns tokens do Codex,','pela sua gatita. ♥','Dezembro de 2026']
+     .forEach((l,i)=>label(l,314,[102,132,162,196,217,250][i],i===3||i===4?16:17,i===3||i===4?gold:white,0,416))
    action('Missão final',330,()=>go('gift'))
  }
 }
@@ -408,7 +414,7 @@ function finish(i){
  go(['seed','box','summit'][i])
 }
 // The rescue beat runs in world coordinates alongside the regular followers.
-let rescue:{id:number,start:number,x:number,y:number,bx:number,by:number}|null=null
+let rescue:{id:number,start:number,x:number,y:number,bx:number,by:number,smoke?:number,returnAt?:number}|null=null
 function startRescue(){
  const id=s.afterRescue
  const [bx,by]=bushes.reduce((best,b)=>D(b[0]-s.x,b[1]-s.y)<D(best[0]-s.x,best[1]-s.y)?b:best)
@@ -420,7 +426,7 @@ function rescuedDog(targetX,targetY){
  const event=rescue!
  const t=time-event.start
  const joca=event.id===1
- const back=joca?4.1:1.32
+ const back=joca?(event.returnAt??Infinity):1.32
  const x=joca?event.bx:event.x,y=joca?event.by:event.y
  if(t>=back){
    const p=clamp((t-back)/(joca?1.25:1))
@@ -483,13 +489,60 @@ function controls(){
  circle(x,y,46,'#16234988');circle(x,y,42,'#ffffff44');circle(x+jx*26,y+jy*26,18,'#24325ccc');circle(x+jx*26,y+jy*26,14,white)
 }
 function facing(x,y){return (Math.round(Math.atan2(-x,y)*4/Math.PI)+8)%8}
+function cigarette(x:number,y:number,t:number){
+ // Lift the near hand from the jacket pocket, take a puff, then lower it.
+ const f=clamp((t-.18)/.52)*clamp((1.99-t)/.44)
+ const u=Math.round(x-6-5*f),v=Math.round(y-15-12*f)
+ for(let j=0;j<7;j++){
+   const px=x-2+(u-x+2)*j/6,py=y-18+(v-y+18)*j/6+2*sin(j*.52)
+   rect(px-2,py-2,5,5,'#191527');rect(px-1,py-1,3,3,'#464257')
+ }
+ if(t>.16&&t<1.96){
+   rect(u-9,v-1,10,3,'#552b28');rect(u-8,v,8,2,white)
+   rect(u-9,v,2,2,f>.9?'#ff681d':'#b35437')
+   rect(u-1,v-1,4,4,'#ffc28b')
+ }
+ for(let j=0;j<6;j++){
+   const q=(t-1.16-j*.09)/.94
+   if(q<0||q>1)continue
+   g.save();g.globalAlpha=.64*(1-q)
+   circle(x-17-q*17+sin(q*7+j)*2,y-27-q*23,2+Math.round(q*5),'#fff6ec')
+   g.restore()
+ }
+}
+function pauseDialogue(top:number){
+ const event=rescue!,pause=s.jocaPause!
+ if(event.smoke!==undefined&&!pause.done)return
+ const lines=pause.done?['Agora sim, forças pra continuar!','Vamos atrás da estrela!']:
+    ['Já que você nos obrigou a pausar,','posso fumar um cigarrinho?']
+ panel(72,top,456,82)
+ label('Roberto',300,top+17,16,gold)
+ lines.forEach((l,i)=>label(l,300,top+41+21*i,16))
+ button('X',501,top+23,38,()=>{
+   if(pause.done){
+     event.returnAt=time-event.start
+     s.jocaPause=null
+   }else event.smoke=time
+   save()
+ })
+}
 function world(dx,dy,dt){
+ if(!rescue&&s.jocaPause){
+   const {bx,by}=s.jocaPause
+   rescue={id:1,start:time-3,x:s.x,y:s.y,bx,by}
+ }
  if(!rescue&&s.afterRescue===1&&(dx||dy))startRescue()
  const age=rescue?time-rescue.start:0
- const talking=rescue?.id===1&&age>=1.1&&age<4.1
+ if(rescue?.id===1&&age>=1.1&&rescue.returnAt===undefined&&!s.jocaPause){
+   s.jocaPause={bx:rescue.bx,by:rescue.by,done:false}
+   save()
+ }
+ const talking=!!s.jocaPause
+ const puff=rescue?.smoke===undefined?-1:time-rescue.smoke
+ if(talking&&puff>=2.55&&!s.jocaPause!.done){s.jocaPause!.done=true;save()}
  if(talking){
    dx=dy=0
-   dir=facing(rescue!.bx-s.x,rescue!.by-s.y)
+   dir=2
  }
  const oldX=s.x,oldY=s.y
  let tx=s.x+dx*dt*103,ty=s.y+dy*dt*103
@@ -552,14 +605,12 @@ function world(dx,dy,dt){
      dog(i,x,y,d,moving,1,X,Y)
    }
  }
- actor(0,s.x,s.y,dir,moving);frost(s.x,s.y,dir);g.restore()
+ actor(0,s.x,s.y,dir,moving)
+ if(puff>=0&&puff<2.55)cigarette(s.x,s.y,puff)
+ else frost(s.x,s.y,dir)
+ g.restore()
  if(!rescue&&s.afterRescue<0)thought()
- if(talking){
-   const top=rescue!.by+Y<120?260:12
-   panel(75,top,450,58)
-   label('Roberto',300,top+16,16,gold)
-   label('Ah, claro… o senhor pode fazer uma pausa, né?',300,top+40,16,white,0,426)
- }
+ if(talking)pauseDialogue(Math.min(rescue!.by+Y,s.y+Y-40)<104?231:12)
  let ready=s.done.every(Boolean)
  spots.forEach(([x,y,n],i)=>{if(i!==3||!ready)return
  if(x+X>42&&x+X<598&&y+Y>74&&y+Y<355)return;let a=x+X-320,b=y+Y-180,r=Math.max(Math.abs(a)/264,Math.abs(b)/115)
@@ -628,10 +679,10 @@ function puzzles(dx,dy,dt){
  }}
  const prevX=px,prevY=py
  px=Phaser.Math.Clamp(px+dx*dt*92,135,505);py=Phaser.Math.Clamp(py+dy*dt*92,60,312)
- for(const [j,x] of [177,463].entries()){
+ for(const [j,[x,y]] of [[207,190],[463,64]].entries()){
    if(count&(1<<j))continue
-   bell(x,64)
-   if(D(px-x,py-64)<20){count|=1<<j;tone(15)}
+   bell(x,y)
+   if(D(px-x,py-y)<20){count|=1<<j;tone(15)}
  }
  if(count===3)star(320,62,15)
  actor(0,px,py,dx||dy?facing(dx,dy):4,px!==prevX||py!==prevY)
@@ -829,7 +880,7 @@ function morning(dx,dy,dt){
 }
 const scenes={
  seed:[2,'Snow','Au, au! Olha o que eu desenterrei na neve!','Snow encontrou a semente. Vamos procurar o Joca!'],
- box:[3,'Joca','Eu só fui buscar a bolinha…','Joca guardou os enfeites! Só falta a estrela!'],
+ box:[3,'Joca','Eu só fui buscar a bolinha…','Joca está com todos os enfeites, só falta a estrela.'],
  summit:[0,'Roberto','Achei a estrela!','Hora de voltar para casa e montar a árvore.'],
  welcome:[1,'Thalita','Voltei, amor! Trouxe tudo para a nossa ceia!','Você conseguiu… A árvore ficou linda! ♥']
 }
@@ -841,6 +892,13 @@ function dialogue(){
  label(name,327,51,19,gold)
  label(line.slice(0,Math.floor(t*42)),327,82,15,white,0,385)
  label(detail.slice(0,Math.max(0,Math.floor((t-1)*42))),327,111,15,white,0,385)
+ if(mode==='box'){
+   circle(334,267,3,white);circle(342,273,4,white)
+   panel(29,278,490,66)
+   label('Já encontrei 2 cachorros e ainda não consegui',274,292,14)
+   label('fazer uma pausinha…',274,311,14)
+   label('O que não faço por você, gatita!',274,330,14)
+ }
  action('Continuar',330,()=>go(mode==='welcome'?'final':'map'))
 }
 function groceries(x:number,y:number,front:boolean){
@@ -1027,7 +1085,7 @@ function render(dt){
  if(mode==='home'){
  action('Atualizar',180,refreshGame,navy)
  label(version?'v1.'+version:'dev',76,56,13,white,3)
- label('Um Natal',320,62,55,white,7);label('Só Nosso',320,117,61,gold,7)
+ label('Nosso',320,62,55,white,7);label('Natal',320,117,61,gold,7)
  star(177,96,8);star(463,96,8);group()
  if(s.outside||s.paused||s.end||s.growth||s.done.some(Boolean))
    action('Reiniciar tudo',230,()=>resetPrompt=true,navy)
