@@ -363,7 +363,7 @@ function morning(dx,dy,dt){
      'nossa árvore enquanto estou fora?',
      'Prometo trazer algo gostoso para você!'].forEach((line,j)=>
        label(line,305,91+j*21+Math.floor((j+2)/3)*6,15,navy,0,438))
-   label('Te amo, Thalita ♥',305,261,17,'#a02c42')
+   label('Te amo, gatita.',305,261,17,'#a02c42')
    button('Guardar bilhete',305,300,184,()=>go('surprise'))
  }else if(mode==='surprise'){
    const jump=sin(Math.PI*clamp(t/.44))
