@@ -119,12 +119,12 @@ function world(dx,dy,dt){
  }
  let X=Math.round(Phaser.Math.Clamp(320-s.x,-360,0)),Y=Math.round(Phaser.Math.Clamp(180-s.y,-240,0))
  g.save();g.translate(X,Y);g.drawImage(village,0,0,1000,600)
- tracks();pine(500,476,54)
+ chimney();pine(500,476,54)
  let near=-1
  spots.forEach(([x,y,name],i)=>{
  if(s.done[i])return
  if(i<2)actor(i+2,x,y);if(i===2)star(x,y,19)
- if(y+Y>=0&&y+Y<=360&&x+X>=0&&x+X<=640)label(name,x,Math.max(55-Y,y-49),15,gold,4)
+ if(i===3&&y+Y>=0&&y+Y<=360&&x+X>=0&&x+X<=640)label(name,x,Math.max(55-Y,y-49),15,gold,4)
  if(D(s.x-x,s.y-y)<61)near=i
  })
  // Follow by distance along the path, interpolating even between close samples.
@@ -142,10 +142,10 @@ function world(dx,dy,dt){
  }
  actor(0,s.x,s.y,dir,moving);g.restore()
  let ready=s.done.every(Boolean)
- spots.forEach(([x,y,n],i)=>{if(s.done[i]||i===3&&!ready)return
+ spots.forEach(([x,y,n],i)=>{if(i!==3||!ready)return
  if(x+X>42&&x+X<598&&y+Y>74&&y+Y<355)return;let a=x+X-320,b=y+Y-180,r=Math.max(Math.abs(a)/264,Math.abs(b)/115)
  if(y+Y<0||y+Y>360||x+X<0||x+X>640)label(n,320+a/r,180+b/r,14,gold,5)})
- panel(9,7,364,36);label(ready?'Volte à árvore para plantar':!s.done[0]?'Siga as pegadas até Snow e toque A':!s.done[1]?'Encontre Joca no lago e toque A':'Busque a estrela na montanha • A',191,25,15,white,0,350)
+ panel(9,7,278,36);label(ready?'Volte à árvore para plantar':!s.done[0]?'Encontre Snow • Toque A':!s.done[1]?'Encontre Joca • Toque A':'Encontre a estrela • Toque A',148,25,15,white,0,264)
  controls()
  let use=()=>{if(near>=0&&s.done.slice(0,near).every(Boolean))go(['maze','ice','hill','tree'][near])}
  circle(570,282,33,navy);circle(570,282,29,near>=0?red:'#56618b');label('A',570,282,25);hits.push([570,282,75,75,use])
@@ -365,7 +365,21 @@ function morning(dx,dy,dt){
      'Prometo trazer algo gostoso para você!'].forEach((line,j)=>
        label(line,305,91+j*21+Math.floor((j+2)/3)*6,15,navy,0,438))
    label('Te amo, Thalita ♥',305,261,17,'#a02c42')
-   button('Guardar bilhete',305,300,184,()=>go('door'))
+   button('Guardar bilhete',305,300,184,()=>go('surprise'))
+ }else if(mode==='surprise'){
+   const jump=sin(Math.PI*clamp(t/.44))
+   const x=305+Math.round(3*sin(t*49)*(1-clamp(t/.75)))
+   const y=249-Math.round(21*jump)
+   actor(0,x,y,0,false,1.38)
+   label('!',x,y-86-5*jump,29,gold,5)
+   if(t>.46){
+     panel(78,16,454,98)
+     for(let i=0;i<6;i++)rect(293+2*i,112+2*i,24-4*i,2,navy)
+     label('Roberto',305,37,18,gold)
+     label('Não vai dar tempo nem pra uma pausa',305,65,17)
+     label('pro cigarro… Ai, ai, ai!',305,90,17)
+     button('Continuar',305,304,160,()=>go('door'))
+   }
  }else{
    const leave=()=>{s.outside=true;s.x=355;s.y=460;dir=0;go('map')}
    if(count){
@@ -386,8 +400,8 @@ function morning(dx,dy,dt){
  }
 }
 const scenes={
- seed:[2,'Snow','Au, au! Olha o que eu desenterrei na neve!','Snow encontrou a semente. Agora vamos ao lago!'],
- box:[3,'Joca','Eu só fui buscar a bolinha…','Joca guardou os enfeites! Falta a estrela da montanha.'],
+ seed:[2,'Snow','Au, au! Olha o que eu desenterrei na neve!','Snow encontrou a semente. Vamos procurar o Joca!'],
+ box:[3,'Joca','Eu só fui buscar a bolinha…','Joca guardou os enfeites! Só falta a estrela!'],
  summit:[0,'Roberto','Achei a estrela!','Hora de voltar para casa e montar a árvore.'],
  welcome:[1,'Thalita','Voltei, amor! Trouxe tudo para a nossa ceia!','Você conseguiu… A árvore ficou linda! ♥']
 }
@@ -419,18 +433,29 @@ function shopping(){
  if(f===1)dialogue()
  else button('Pular',65,26,88,()=>{entered=time-3},navy)
 }
-function tracks(){
- if(s.done[0])return
- const path=[[355,460],[220,456],[148,353],[158,150]]
- for(let i=1;i<path.length;i++){
-   const [x,y]=path[i-1],[u,v]=path[i]
-   const n=Math.round(D(x-u,y-v)/23)
-   for(let j=0;j<n;j++){
-     const a=x+(u-x)*j/n+(j%2?4:-4),b=y+(v-y)*j/n
-     circle(a,b,3,'#585784')
-     for(let k=-1;k<=1;k++)rect(a+k*3-1,b-5+Math.abs(k),2,2,'#585784')
+function chimney(){
+ // Replace the painted plume with adjacent snow, leaving the chimney rim intact.
+ g.save()
+ g.beginPath()
+ g.moveTo(390,282)
+ for(const [x,y] of [[390,276],[381,269],[381,257],[394,245],[409,233],[423,233],[437,249],[431,264],[408,276],[403,282]])g.lineTo(x,y)
+ g.clip()
+ g.drawImage(village,58,0,1000,600)
+ g.restore()
+ rect(390,280,14,4,'#472742')
+ g.save()
+ for(let i=0;i<7;i++){
+   const p=(time/2.8+i/7)%1
+   const x=Math.round(397+27*p*p+sin(8*p+time*1.6)*p*7)
+   const y=Math.round(282-69*p)
+   const r=Math.round(4+9*p)
+   g.globalAlpha=.9*(1-p*p)
+   for(let j=-r;j<=r;j+=2){
+     const w=Math.round(Math.sqrt(r*r-j*j))
+     rect(x-w,y+j,2*w,2,j>r*.45?'#dcbcd4':j<0?'#fff4e3':'#f8dfe2')
    }
  }
+ g.restore()
 }
 
 function group(t=1){
@@ -458,7 +483,7 @@ function render(dt){
  if(s.outside||s.paused||s.end||s.growth||s.done.some(Boolean))
    button('Reiniciar tudo',510,315,166,()=>resetPrompt=true,navy)
  button(s.paused?'Continuar':s.end?'Rever final':s.outside||s.growth||s.done.some(Boolean)?'Continuar':'Começar',320,315,170,continueGame)
- }else if(['wake','note','door'].includes(mode))morning(dx,dy,dt)
+ }else if(['wake','note','surprise','door'].includes(mode))morning(dx,dy,dt)
  else if(mode==='welcome')shopping()
  else if(mode in scenes){
    actor(0,320,271,0,false,1.8)
@@ -484,7 +509,7 @@ function render(dt){
  button('Salvar foto',234,320,148,()=>{let link=document.createElement('a');link.download='Nosso-Natal.png';link.href=C.toDataURL();link.click()})
  button('Jogar de novo',403,320,160,()=>resetGame('home'),navy)
  }}
- if(!['wake','note','door'].includes(mode))snow()
+ if(!['wake','note','surprise','door'].includes(mode))snow()
  if(mode==='wake'&&time-entered<1)return
  const row=mode==='letter'?205:24
  button(sound?'♫':'×',568,row,43,()=>{sound=!sound;if(!sound)stopEffects()},navy)
