@@ -255,7 +255,15 @@ function album(){
    action('Continuar',330,()=>go('credits'))
  }else{
    panel(94,24,440,252)
-   label('Um Natal Só Nosso',314,61,26,gold)
+   panel(215,37,198,44,'#804026')
+   rect(220,42,188,3,'#cc8045')
+   rect(220,74,188,3,'#542722')
+   for(const x of [227,401]){
+     rect(x-3,57,6,7,'#47202a')
+     rect(x-2,57,4,4,gold)
+     rect(x-1,57,2,1,white)
+   }
+   label('Créditos',314,61,24,white,3)
    ;['Protagonista — Roberto','Direção — Thalita','Supervisão — Snow e Joca','Produzido com amor pela sua gatita. ♥','Dezembro de 2026'].forEach((l,i)=>label(l,314,104+i*34,17,i===3?gold:white))
    action('Missão final',330,()=>go('gift'))
  }
@@ -1042,7 +1050,7 @@ function render(dt){
  let t=time-entered
  group(mode==='final'?Math.min(1,t/2):1)
  if(mode==='final'){
- if(t>2){label('Feliz Natal, Roberto!',320,87,30,gold,6);action('Abrir carta',330,()=>go('letter'))}
+ if(t>2){label('Feliz Natal, Honjito!',320,87,30,gold,6);action('Abrir carta',330,()=>go('letter'))}
  }else if(mode==='letter'){
  letterPaper()
  label('Meu amor,',305,51,22,'#a02c42')
@@ -1053,11 +1061,10 @@ function render(dt){
    'quem somos juntos.',
    'Não sei o que o futuro guarda para nós, mas espero',
    'que nunca nos falte essa cumplicidade que temos hoje.',
-   'E de uma coisa eu tenho certeza:',
-   'onde quer que eu esteja,',
-   'nós sempre seremos o suficiente.'
+   'Não importa onde estejamos,',
+   'ter um ao outro sempre será suficiente.'
  ]
- lines.forEach((line,i)=>label(line,305,[81,101,127,147,173,193,219,239,259][i],15,navy,0,432))
+ lines.forEach((line,i)=>label(line,305,[82,103,132,153,182,203,232,253][i],15,navy,0,432))
  label('Feliz Natal, meu amor!',305,285,16,navy)
  label('Te amo, sua gatita. ♥',305,310,17,'#a02c42')
  action('Continuar',330,()=>go('camera'))
