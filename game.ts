@@ -267,7 +267,7 @@ function actor(i,x,y,d=0,walk=false,scale=1){
  rect(x-w*.24,y-3,Math.round(w*.48),5,'#34396855')
  const sx=l[d],sy=u[i],sw=l[d+1]-sx,sh=u[i+1]-sy
  const left=Math.round(x-w/2)
- if(!walk&&mode!=="camera"&&mode!=="photo"&&mode!=="gift"&&mode!=="final"&&mode!=="wake"&&mode!=="door"){still(i,left,y,w,h,sx,sy,sw,sh,d);return}
+ if(!walk&&mode!=="camera"&&mode!=="photo"&&mode!=="gift"&&(mode!=="final"||i>=2)&&mode!=="wake"&&mode!=="door"){still(i,left,y,w,h,sx,sy,sw,sh,d);return}
  if(!walk){g.drawImage(cast,sx,sy,sw,sh,left,y-h,w,h);return}
  const k=Math.floor(time*[14,13,14,16][i])%8
  if(i===0&&mode!=='maze'&&!(mode==='wake'&&x<252)&&
@@ -845,6 +845,27 @@ function groceries(x:number,y:number,front:boolean){
  rect(x-8,y+6,16,2,'#f5c67c')
  rect(x-3,y+8,2,8,gold);rect(x-6,y+11,8,2,gold)
 }
+// Fixed meeting points avoid sliding backwards as Thalita slows down.
+// Both scenes share the same pose and breathing phase at the handoff.
+function greetingDogs(t:number,leaving:boolean){
+ for(let i=0;i<2;i++){
+   const start=179+i*60,meet=330+i*51,end=i?443:243
+   const duration=leaving?(i?1.04:1.26):(i?2.15:2.24)
+   const p=clamp((t-(leaving?0:.34+i*.12))/duration)
+   const ease=p*p*(3-2*p)
+   const x=leaving?meet+(end-meet)*ease:start+(meet-start)*ease
+   const arc=sin(Math.PI*ease)
+   const size=1.4+(leaving?.27*ease:0)
+   const travel=leaving?(i?6:2):6
+   const turning=travel===6?7:1
+   const facing=p<.12?(p<.05?0:turning):p<.88?travel:p<.95?turning:0
+   const walking=p>.08&&p<.92
+   const bob=(1+sin(time*5+i*2))*1.2
+   const ground=298+(leaving?-15*ease:0)+arc*(i?5:8)
+   const hop=leaving?Math.sin(Math.PI*clamp((t-duration+.05)/.44))**2*10:0
+   dog(i,x,ground-bob-hop,facing,walking,size)
+ }
+}
 function shopping(){
  const t=time-entered,f=clamp(t/3)
  const x=Math.round(571-184*f)
@@ -857,10 +878,7 @@ function shopping(){
  groceries(x+6-Math.round(1.65*swing),246+bob,false)
  actor(1,x,266,2,walking,1.65)
  groceries(x-3+Math.round(1.65*swing),248+bob,true)
- for(let i=0;i<2;i++){
-   const a=clamp((t-.5-i*.3)/1.5)
-   dog(i,179+i*60+a*(x-207-i*4),298,6,a>0&&a<1,1.4)
- }
+ greetingDogs(t,false)
  if(f===1)dialogue()
  else action('Pular',180,()=>{entered=time-3},navy)
 }
@@ -927,11 +945,7 @@ function group(t=1){
      rect(wristX-5,wristY-3,5,4,'#ffc284')
    }
    if(close===1)label('♥',337,175+sin(elapsed*4)*3,22,'#ff4663',4)
-   const f=clamp(elapsed/1.5)
-   for(let i=0;i<2;i++){
-     const jump=Math.abs(sin(elapsed*7+i))*14*clamp((4-elapsed)/1.3)
-     dog(i,359+i*56+(i?8:-110)*f,298-15*f-jump,f<1?(i?6:2):0,f<1,1.4+.27*f)
-   }
+   greetingDogs(elapsed,true)
    return
  }
  actor(0,296,271,0,false,1.8);actor(1,343+(1-t)*56-(mode==="home"?0:12*t),271,t<1?2:0,t<1,1.8)
