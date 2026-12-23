@@ -2,6 +2,7 @@ import {watchUpdates,version,statusText} from './updates'
 import {walkFrame} from './walk'
 import Phaser from 'phaser'
 import '@fontsource/pixelify-sans/latin-700.css'
+import '@fontsource/pixelify-sans/latin-500.css'
 const C=document.createElement('canvas'),g=C.getContext('2d')!
 C.width=640;C.height=360;g.imageSmoothingEnabled=false
 const navy='#182044',gold='#ffda78',white='#fff6df',red='#be3552',sin=Math.sin,D=Math.hypot
@@ -14,13 +15,44 @@ function save(){try{localStorage.natal=JSON.stringify(s);return true}catch{retur
 function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)}
 function circle(x,y,r,c){for(let i=-r;i<r;i+=2){let w=Math.round(Math.sqrt(r*r-i*i));rect(x-w,y+i,w*2,2,c)}}
 function panel(x,y,w,h,c=navy){rect(x+3,y,w-6,h+3,'#101431');rect(x,y+3,w,h-3,'#101431');rect(x+2,y+3,w-4,h-6,'#fde3ae');rect(x+4,y+5,w-8,h-10,c)}
-function label(t,x,y,z=14,c=white,edge=0){
- g.font='700 '+z+'px "Pixelify Sans",sans-serif';g.textAlign='center';g.textBaseline='middle'
+function label(t,x,y,z=14,c=white,edge=0,maxWidth=620){
+ g.letterSpacing=z<=19?'0.85px':'0.4px'
+ g.font=(z<=16&&!edge?'500 ':'700 ')+z+'px "Pixelify Sans",sans-serif';g.textAlign='center';g.textBaseline='middle'
  if(edge){g.lineJoin='round';g.strokeStyle=navy;g.lineWidth=edge;g.strokeText(t,x,y+2);g.strokeText(t,x,y)}
- g.fillStyle=c;g.fillText(t,x,y)
+ g.fillStyle=c;g.fillText(t,x,y,maxWidth)
 }
-function button(t,x,y,w,f,c=red){panel(x-w/2,y-18,w,36,c);label(t,x,y,15);hits.push([x,y,w,38,f])}
+function button(t,x,y,w,f,c=red){panel(x-w/2,y-18,w,36,c);label(t,x,y,15,white,0,w-10);hits.push([x,y,w,38,f])}
 let sound=true,a:AudioContext,beat=0
+const effects=new Map<string,AudioBuffer>()
+const active=new Set<AudioBufferSourceNode>()
+function loadEffects(){
+ for(const name of ['bark','snow','wood']){
+   fetch(name+'.wav').then(r=>r.arrayBuffer()).then(data=>a.decodeAudioData(data))
+     .then(buffer=>effects.set(name,buffer)).catch(console.warn)
+ }
+}
+function playEffect(name,volume,rate,delay=0){
+ const buffer=effects.get(name)
+ if(!buffer||!sound||document.hidden||screenHelp)return
+ const source=a.createBufferSource(),gain=a.createGain()
+ source.buffer=buffer
+ source.playbackRate.value=rate
+ gain.gain.value=volume
+ source.connect(gain).connect(a.destination)
+ active.add(source)
+ source.onended=()=>active.delete(source)
+ source.start(a.currentTime+delay)
+}
+function stopEffects(){
+ for(const source of active)source.stop()
+ active.clear()
+}
+let lastStep=-1
+function footstep(){
+ if(time-lastStep<.19)return
+ lastStep=time
+ playEffect(mode==='wake'||mode==='door'?'wood':'snow',.19,.91+Math.random()*.17)
+}
 function tone(n=12,d=.17,vol=.04){
  if(!sound||!a)return
  let o=a.createOscillator(),v=a.createGain();o.type='triangle';o.frequency.value=261.63*2**(n/12);o.connect(v);v.connect(a.destination);v.gain.value=vol;v.gain.exponentialRampToValueAtTime(.0001,a.currentTime+d);o.start();o.stop(a.currentTime+d)
@@ -39,6 +71,8 @@ function actor(i,x,y,d=0,walk=false,scale=1){
  const left=Math.round(x-w/2)
  if(!walk){g.drawImage(cast,sx,sy,sw,sh,left,y-h,w,h);return}
  const k=Math.floor(time*[14,13,14,16][i])%8
+ if(i===0&&mode!=='maze'&&!(mode==='wake'&&x<252)&&
+    Math.floor(time*3.5)!==Math.floor(lastStep*3.5))footstep()
  const frame=walkFrame(cast,[sx,sy,sw,sh],i,d,k)
  g.drawImage(frame,left,y-h-Math.round(2*scale),w,h+Math.round(4*scale))
 }
@@ -56,7 +90,14 @@ function snow(){for(let i=1;i<105;i++)rect((i*137+sin(time+i)*8)%640,(i*97+time*
 let mazeX=0,mazeY=0,mazeStart=-1
 let stick=-1,ox=0,oy=0,jx=0,jy=0,keys={},dir=0,px=0,py=0,count=0,lock=0,trail:any[]=[]
 const spots=[[158,150,'Snow'],[849,172,'Joca'],[500,85,'Estrela'],[500,476,'Árvore']]
-function go(m){mode=m;entered=time;beat=0;stick=-1;jx=jy=count=0;drag=-1;trail=[];lock=time+.22;px=0;py=0;mazeStart=-1;if(m==='door'){px=305;py=249;dir=6}if(m==='hill'){px=320;py=298}save()}
+function go(m){
+ stopEffects()
+ if(m==='seed'||m==='box'){
+   const rate=m==='seed'?.77:1.08
+   playEffect('bark',.28,rate)
+   playEffect('bark',.26,rate*1.06,.33)
+ }
+ mode=m;entered=time;beat=0;stick=-1;jx=jy=count=0;drag=-1;trail=[];lock=time+.22;px=0;py=0;mazeStart=-1;if(m==='door'){px=305;py=249;dir=6}if(m==='hill'){px=320;py=298}save()}
 function finish(i){s.done[i]=true;tone(19);go(['seed','box','summit'][i])}
 function controls(){
  let x=stick<0?71:ox,y=stick<0?285:oy
@@ -104,7 +145,7 @@ function world(dx,dy,dt){
  spots.forEach(([x,y,n],i)=>{if(s.done[i]||i===3&&!ready)return
  if(x+X>42&&x+X<598&&y+Y>74&&y+Y<355)return;let a=x+X-320,b=y+Y-180,r=Math.max(Math.abs(a)/264,Math.abs(b)/115)
  if(y+Y<0||y+Y>360||x+X<0||x+X>640)label(n,320+a/r,180+b/r,14,gold,5)})
- panel(9,7,364,36);label(ready?'Volte à árvore para plantar':!s.done[0]?'Siga as pegadas até Snow e toque A':!s.done[1]?'Encontre Joca no lago e toque A':'Busque a estrela na montanha • A',191,25,14)
+ panel(9,7,364,36);label(ready?'Volte à árvore para plantar':!s.done[0]?'Siga as pegadas até Snow e toque A':!s.done[1]?'Encontre Joca no lago e toque A':'Busque a estrela na montanha • A',191,25,15,white,0,350)
  controls()
  let use=()=>{if(near>=0&&s.done.slice(0,near).every(Boolean))go(['maze','ice','hill','tree'][near])}
  circle(570,282,33,navy);circle(570,282,29,near>=0?red:'#56618b');label('A',570,282,25);hits.push([570,282,75,75,use])
@@ -163,6 +204,7 @@ function puzzles(dx,dy,dt){
  circle(x,y,14,'#617cac');circle(x,y-2,12,'#eefaff');circle(x-3,y-5,5,'white')
  if(D(px-x,py-11-y)<21){py=304;tone(-9)}
  }}
+ const prevX=px,prevY=py
  px=Phaser.Math.Clamp(px+dx*dt*92,135,505);py=Phaser.Math.Clamp(py+dy*dt*92,60,312)
  for(const [j,x] of [177,463].entries()){
    if(count&(1<<j))continue
@@ -170,7 +212,7 @@ function puzzles(dx,dy,dt){
    if(D(px-x,py-64)<20){count|=1<<j;tone(15)}
  }
  if(count===3)star(320,62,15)
- actor(0,px,py,dx||dy?facing(dx,dy):4,dx||dy)
+ actor(0,px,py,dx||dy?facing(dx,dy):4,px!==prevX||py!==prevY)
  if(count===3&&D(px-320,py-62)<23)finish(2)
  }else{
  let n=ice?31:21,x0=320-n*(grid[0].length-1)/2,y0=ice?65:62
@@ -212,7 +254,7 @@ function puzzles(dx,dy,dt){
  }
  if((dx||dy)&&time>lock){
  let a=Math.abs(dx)>Math.abs(dy)?Math.sign(dx):0,b=a?0:Math.sign(dy);dir=facing(a,b)
- if(!ice&&grid[py+b]?.[px+a]==='.'){mazeX=px;mazeY=py;mazeStart=time}
+ if(!ice&&grid[py+b]?.[px+a]==='.'){mazeX=px;mazeY=py;mazeStart=time;footstep()}
  const oldX=px,oldY=py
  let broken=false
  while(grid[py+b]?.[px+a]==='.'){
@@ -235,7 +277,7 @@ function puzzles(dx,dy,dt){
  }
  controls();panel(99,5,442,36)
  const total=[1,2,4].filter(bit=>count&bit).length
- label(hill?(count===3?'Pegue a estrela!':'Desvie das bolas e pegue os sinos • '+total+'/2'):ice?['1/3  Deslize a bola até a chave do Joca','2/3  Pare em 1, 2, 3 e na estrela • evite as rachaduras','3/3  Salve Joca • '+(18-count)+' jogadas • '+Math.ceil(45-time+entered)+'s'][s.stage]:count===7?'Encontre Snow!':'Pegue os sinos e encontre Snow • '+total+'/3',320,23,15)
+ label(hill?(count===3?'Pegue a estrela!':'Desvie das bolas e pegue os sinos • '+total+'/2'):ice?['1/3  Deslize a bola até a chave do Joca','2/3  Pare em 1, 2, 3 e ★ • evite as rachaduras','3/3  Salve Joca • '+(18-count)+' jogadas • '+Math.ceil(45-time+entered)+'s'][s.stage]:count===7?'Encontre Snow!':'Pegue os sinos e encontre Snow • '+total+'/3',320,23,15,white,0,428)
  button('Voltar',48,23,82,()=>go('map'))
 }
 function ornament(i,x,y){
@@ -321,7 +363,7 @@ function morning(dx,dy,dt){
      'Você pode encontrá-los e me ajudar a preparar',
      'nossa árvore enquanto estou fora?',
      'Prometo trazer algo gostoso para você!'].forEach((line,j)=>
-       label(line,305,94+j*20+Math.floor((j+2)/3)*6,13,navy))
+       label(line,305,91+j*21+Math.floor((j+2)/3)*6,15,navy,0,438))
    label('Te amo, Thalita ♥',305,261,17,'#a02c42')
    button('Guardar bilhete',305,300,184,()=>go('door'))
  }else{
@@ -331,11 +373,12 @@ function morning(dx,dy,dt){
      if(dist<5){leave();return}
      dx=(527-px)/dist;dy=(193-py)/dist
    }
+ const prevX=px,prevY=py
    px=Phaser.Math.Clamp(px+dx*dt*130,249,570)
    py=Phaser.Math.Clamp(py+dy*dt*130,px<365?243:200,px>450?269:325)
    if(D(527-px,193-py)<25){leave();return}
    if(dx||dy)dir=facing(dx,dy)
-   actor(0,px,py,dir,!!(dx||dy),1.38)
+   actor(0,px,py,dir,px!==prevX||py!==prevY,1.38)
    panel(114,12,368,36);label('Toque na porta ou caminhe até ela',298,30,16)
    button('Sair',523,116+sin(t*3)*3,79,()=>count=1)
    hits.push([523,115,112,154,()=>count=1])
@@ -354,8 +397,8 @@ function dialogue(){
  panel(47,24,490,121)
  actor(who,99,120,0,false,who>=2?2:1.5)
  label(name,327,51,19,gold)
- label(line.slice(0,Math.floor(t*42)),327,82,14)
- label(detail.slice(0,Math.max(0,Math.floor((t-1)*42))),327,111,13)
+ label(line.slice(0,Math.floor(t*42)),327,82,15,white,0,385)
+ label(detail.slice(0,Math.max(0,Math.floor((t-1)*42))),327,111,15,white,0,385)
  button('Continuar',320,320,153,()=>go(mode==='welcome'?'final':'map'))
 }
 function shopping(){
@@ -433,8 +476,8 @@ function render(dt){
  if(mode==='final'){
  if(t>2){label('♥',320,158+sin(time*3)*4,24,'#fa4965',4);label('Feliz Natal, Roberto!',320,87,30,gold,6);button('Abrir carta',320,319,150,()=>go('letter'))}
  }else if(mode==='letter'){
- panel(60,9,520,171)
- ;['Roberto,','Se eu pudesse escolher qualquer mundo para viver,','escolheria sempre aquele em que estamos juntos.','Porque, onde quer que eu esteja, nós dois sempre seremos o suficiente.','Que a gente continue construindo nossa história, desbloqueando','novas aventuras e comemorando muitos Natais juntos.','Amo você!   ♥   Thalita'].forEach((l,i)=>label(l,320,30+i*21,i===0||i===6?16:13,i===0||i===6?gold:white))
+ panel(32,6,560,190)
+ ;['Roberto,','Se eu pudesse escolher qualquer mundo para viver,','escolheria sempre aquele em que estamos juntos.','Porque, onde quer que eu esteja,','nós dois sempre seremos o suficiente.','Que a gente continue construindo nossa história, desbloqueando','novas aventuras e comemorando muitos Natais juntos.','Amo você!   ♥   Thalita'].forEach((l,i)=>label(l,320,24+i*22,i===0||i===7?17:15,i===0||i===7?gold:white,0,536))
  button('Última missão',320,319,174,()=>go('gift'))
  }else{
  panel(98,20,444,143);label('Missão especial',320,49,23,gold);label('Saia do jogo e vamos abrir nossos presentes',320,81,16);label('embaixo da nossa árvore de Natal.',320,103,16);label('Feliz Natal!',320,134,21,gold)
@@ -444,7 +487,7 @@ function render(dt){
  if(!['wake','note','door'].includes(mode))snow()
  if(mode==='wake'&&time-entered<1)return
  const row=mode==='letter'?205:24
- button(sound?'♫':'×',568,row,43,()=>sound=!sound,navy)
+ button(sound?'♫':'×',568,row,43,()=>{sound=!sound;if(!sound)stopEffects()},navy)
  if(statusText())label(statusText(),320,159,15,gold,4)
  if(mode!=='home')homeButton(row+44)
  screenControl(row)
@@ -527,7 +570,7 @@ document.addEventListener('webkitfullscreenerror',()=>screenHelp=true)
 function point(e){let b=e.target.getBoundingClientRect();return [(e.clientX-b.left)*640/b.width,(e.clientY-b.top)*360/b.height]}
 function input(canvas){
  canvas.onpointerdown=e=>{
- a??=new AudioContext();a.resume();canvas.setPointerCapture(e.pointerId)
+ if(!a){a=new AudioContext();loadEffects()}a.resume();canvas.setPointerCapture(e.pointerId)
  let [x,y]=point(e);mx=x;my=y
  for(let [u,v,w,h,f] of hits.slice().reverse())if(Math.abs(x-u)<w/2&&Math.abs(y-v)<h/2){f();tone();return}
  if(mode!=='tree'&&x<200&&y>155){stick=e.pointerId;ox=x;oy=y}
@@ -565,7 +608,7 @@ function checkpoint(){
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='map')save()})
 const refreshGame=watchUpdates(checkpoint)
-Promise.all([cabin.decode(),village.decode(),cast.decode(),bg.decode(),document.fonts.load('700 16px "Pixelify Sans"')]).then(()=>{
+Promise.all([cabin.decode(),village.decode(),cast.decode(),bg.decode(),document.fonts.load('500 16px "Pixelify Sans"'),document.fonts.load('700 16px "Pixelify Sans"')]).then(()=>{
  new Phaser.Game({type:Phaser.CANVAS,width:640,height:360,pixelArt:true,scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},audio:{noAudio:true},scene:{
  create(){this.textures.addCanvas('frame',C);this.add.image(0,0,'frame').setOrigin(0);input(this.game.canvas)},
  update(_,ms){render(Math.min(ms/1000,.05))}
