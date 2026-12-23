@@ -845,25 +845,32 @@ function groceries(x:number,y:number,front:boolean){
  rect(x-8,y+6,16,2,'#f5c67c')
  rect(x-3,y+8,2,8,gold);rect(x-6,y+11,8,2,gold)
 }
-// Fixed meeting points avoid sliding backwards as Thalita slows down.
-// Both scenes share the same pose and breathing phase at the handoff.
+// Meet on either side of Thalita, then turn toward her as she stops.
 function greetingDogs(t:number,leaving:boolean){
  for(let i=0;i<2;i++){
-   const start=179+i*60,meet=330+i*51,end=i?443:243
-   const duration=leaving?(i?1.04:1.26):(i?2.15:2.24)
-   const p=clamp((t-(leaving?0:.34+i*.12))/duration)
+   const start=i?239:179,meet=i?416:358
+   const look=i?3:5
+   const duration=i?1.32:1.48
+   const p=clamp((t-(leaving?0:i?.24:.46))/(leaving?duration:2.45))
    const ease=p*p*(3-2*p)
-   const x=leaving?meet+(end-meet)*ease:start+(meet-start)*ease
    const arc=sin(Math.PI*ease)
-   const size=1.4+(leaving?.27*ease:0)
-   const travel=leaving?(i?6:2):6
-   const turning=travel===6?7:1
-   const facing=p<.12?(p<.05?0:turning):p<.88?travel:p<.95?turning:0
-   const walking=p>.08&&p<.92
    const bob=(1+sin(time*5+i*2))*1.2
-   const ground=298+(leaving?-15*ease:0)+arc*(i?5:8)
-   const hop=leaving?Math.sin(Math.PI*clamp((t-duration+.05)/.44))**2*10:0
-   dog(i,x,ground-bob-hop,facing,walking,size)
+   if(!leaving){
+     const x=start+(meet-start)*ease
+     const y=298-14*ease+arc*(i?17:7)
+     const turn=i?(p<.87?7:p<.91?0:p<.95?1:p<.98?2:3):5
+     const heading=p<.84?6:turn
+     const hop=8*sin(Math.PI*clamp((t-2.92+i*.2)/.47))**2
+     dog(i,x,y-bob-hop,heading,p>0&&p<.98,1.4)
+   }else{
+     const x=meet+((i?443:243)-meet)*ease+(i?28*arc:0)
+     const y=284-ease+arc*(i?22:12)
+     const heading=i
+       ? (p<.05?look:p<.1?4:p<.15?5:p<.32?6:p<.47?7:p<.57?0:p<.68?1:p<.86?2:p<.95?1:0)
+       : (p<.05?look:p<.1?4:p<.15?3:p<.86?2:p<.95?1:0)
+     const hop=10*sin(Math.PI*clamp((t-duration+.05)/.44))**2
+     dog(i,x,y-bob-hop,heading,p>.04&&p<.96,1.4+.27*ease)
+   }
  }
 }
 function shopping(){
@@ -959,7 +966,9 @@ function action(text:string,y:number,fn:()=>void,color=red){
    return
  }
  actions.push(()=>{
-   const lines=text.length>10?text.split(' '):[text]
+   const lines=text==='Jogar de novo'?['Jogar','de novo']:
+     text==='Rever final'?['Rever','Final']:
+     text.length>10?text.split(/ (?!.* )/):[text]
    panel(controlX-45,y-20,90,40,color)
    lines.forEach((line,i)=>label(line,controlX,y+(i-(lines.length-1)/2)*15,14,white,0,82))
    hits.push([controlX,y,90,42,fn])
