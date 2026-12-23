@@ -1,3 +1,4 @@
+import {watchUpdates,version,statusText} from './updates'
 import {walkFrame} from './walk'
 import Phaser from 'phaser'
 import '@fontsource/pixelify-sans/latin-700.css'
@@ -8,7 +9,7 @@ let time=0, mode='home',entered=0,hits:any[]=[],drag=-1,mx=0,my=0
 let fresh=()=>({done:[false,false,false],x:500,y:360,growth:0,decor:[] as number[][],end:false})
 let s=fresh()
 try{Object.assign(s,JSON.parse(localStorage.natal))}catch{}
-function save(){try{localStorage.natal=JSON.stringify(s)}catch{}}
+function save(){try{localStorage.natal=JSON.stringify(s);return true}catch{return false}}
 function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)}
 function circle(x,y,r,c){for(let i=-r;i<r;i+=2){let w=Math.round(Math.sqrt(r*r-i*i));rect(x-w,y+i,w*2,2,c)}}
 function panel(x,y,w,h,c=navy){rect(x+3,y,w-6,h+3,'#101431');rect(x,y+3,w,h-3,'#101431');rect(x+2,y+3,w-4,h-6,'#fde3ae');rect(x+4,y+5,w-8,h-10,c)}
@@ -26,9 +27,9 @@ function tone(n=12,d=.17,vol=.04){
 const songs=[[4,4,4,-1,4,4,4,-1,4,7,0,2,4,-1,-1,-1,5,5,5,5,5,4,4,4,4,2,2,4,2,-1,7,-1],[7,5,4,2,0,2,4,0,2,4,5,2,4,2,0,-1],[0,7,3,7,5,8,7,3,2,5,9,5,7,5,3,2],[0,5,5,5,7,9,9,9,9,7,9,10,4,7,5,-1],[7,-1,9,7,4,-1,7,-1,9,7,4,-1,14,14,11,-1,12,12,7,-1]]
 setInterval(()=>{if(document.hidden)return
  let k=['home','map','maze','ice','hill','tree','final','letter','gift'].indexOf(mode),song=songs[k<2?k:k<5?2:k===5?3:4],n=song[beat++%song.length];if(n>=0){tone(n,.55,.029);if(beat%4===1)tone(n-12,.8,.022)}},295)
-let village=new Image();village.src='map.png'
+let village=new Image();village.src='map.png?v='+version
 let cast=new Image(),bg=new Image()
-cast.src='cast.png';bg.src='winter.png'
+cast.src='cast.png?v='+version;bg.src='winter.png?v='+version
 function actor(i,x,y,d=0,walk=false,scale=1){
  let l=[106,310,520,730,925,1102,1300,1492,1720],u=[29,271,506,694,857],h=Math.round([49,46,32,25][i]*scale),w=Math.round(h*[.91,.94,1.13,1.37][i])
  x=Math.round(x);y=Math.round(y)
@@ -199,6 +200,8 @@ function render(dt){
  let dx=jx+(keys['ArrowRight']?1:0)-(keys['ArrowLeft']?1:0),dy=jy+(keys['ArrowDown']?1:0)-(keys['ArrowUp']?1:0),r=Math.max(1,D(dx,dy))
  dx/=r;dy/=r
  if(mode==='home'){
+ button('Atualizar',76,25,108,refreshGame,navy)
+ label(version?'v1.'+version:'dev',76,56,13,white,3)
  label('Um Natal',320,62,55,white,7);label('Só Nosso',320,117,61,gold,7)
  star(177,96,8);star(463,96,8);group()
  button(s.end?'Rever final':s.growth||s.done.some(Boolean)?'Continuar':'Começar',320,315,170,()=>go(s.end?'final':s.growth?'tree':'map'))
@@ -222,6 +225,7 @@ function render(dt){
  snow()
  const row=mode==='letter'?205:24
  button(sound?'♫':'×',568,row,43,()=>sound=!sound,navy)
+ if(statusText())label(statusText(),320,159,15,gold,4)
  screenControl(row)
 }
 const page=document as Document & {webkitFullscreenElement?:Element,webkitExitFullscreen?:()=>void}
@@ -281,6 +285,27 @@ function input(canvas){
  onkeyup=e=>{keys[e.key]=false;lock=time}
  onblur=()=>{keys={};stick=-1;jx=jy=0}
 }
+// Resume only a reload initiated by the updater, in the same browser tab.
+const resumeKey='natal:resume'
+try{
+ const snapshot=JSON.parse(sessionStorage.getItem(resumeKey)||'null')
+ sessionStorage.removeItem(resumeKey)
+ if(snapshot && snapshot.saved===localStorage.natal && Date.now()-snapshot.at<120000){
+   mode=snapshot.mode;px=snapshot.px;py=snapshot.py;count=snapshot.count
+   dir=snapshot.dir;sound=snapshot.sound;entered=-snapshot.elapsed
+ }
+}catch{}
+function checkpoint(){
+ if(!save())return false
+ try{
+   sessionStorage.setItem(resumeKey,JSON.stringify({
+     saved:localStorage.natal,at:Date.now(),mode,px,py,count,dir,sound,elapsed:time-entered
+   }))
+ }catch{}
+ return true
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='map')save()})
+const refreshGame=watchUpdates(checkpoint)
 Promise.all([village.decode(),cast.decode(),bg.decode(),document.fonts.load('700 16px "Pixelify Sans"')]).then(()=>{
  new Phaser.Game({type:Phaser.CANVAS,width:640,height:360,pixelArt:true,scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},audio:{noAudio:true},scene:{
  create(){this.textures.addCanvas('frame',C);this.add.image(0,0,'frame').setOrigin(0);input(this.game.canvas)},
