@@ -32,8 +32,47 @@ function actor(i,x,y,d=0,walk=false,scale=1){
  let l=[106,310,520,730,925,1102,1300,1492,1720],u=[29,271,506,694,857],h=Math.round([49,46,32,25][i]*scale),w=Math.round(h*[.91,.94,1.13,1.37][i])
  x=Math.round(x);y=Math.round(y)
  rect(x-w*.24,y-3,Math.round(w*.48),5,'#34396855')
- let step=walk?Math.sin(time*17):0
- g.drawImage(cast,l[d],u[i],l[d+1]-l[d],u[i+1]-u[i],Math.round(x-w/2+step*1.5),y-h-Math.round(Math.abs(step)*3),w,h)
+ const sx=l[d],sy=u[i],sw=l[d+1]-sx,sh=u[i+1]-sy
+ const left=Math.round(x-w/2)
+ if(!walk){g.drawImage(cast,sx,sy,sw,sh,left,y-h,w,h);return}
+ // Articulated pixel limbs. The supporting foot travels opposite the heading.
+ const pet=i>=2,side=sin(d*Math.PI/4),front=Math.cos(d*Math.PI/4)
+ const phase=Math.floor((time*(pet?3.3:2.55)+i*.21)*8)*Math.PI/4
+ const unit=h/(pet?32:49),rise=Math.round(Math.abs(Math.cos(phase))*1.5*unit)
+ const cut=pet?.746:.764,hip=y-h+Math.round(h*cut)-rise
+ const ink='#231c2b',cloth=['#426297','#edcfaf','#f1bf84','#b47240'][i]
+ function limb(ax,ay,bx,by,width,color){
+   const size=Math.round(width*unit)
+   for(let pass=0;pass<2;pass++){
+     const r=Math.max(1,size-pass*2)
+     for(let k=0;k<=8;k++)rect(ax+(bx-ax)*k/8-r/2,ay+(by-ay)*k/8-r/2,r,r,pass?color:ink)
+   }
+ }
+ for(const sign of [-1,1]){
+   for(const pair of pet?[-1,1]:[1]){
+     const angle=phase+(sign*pair<0?Math.PI:0)
+     const stride=sin(angle),lift=Math.max(0,Math.cos(angle))
+     const base=x+unit*(sign*(pet?5:4)*Math.abs(front)+pair*(pet?8:1)*side)
+     const foot=base-side*stride*unit*(pet?4:6)
+     const floor=y-unit*(3+lift*4+(pet?(1-pair*front):0)-front*stride*1.6)
+     const knee=(base+foot)/2-side*lift*unit*2
+     limb(base,hip-1,knee,(hip+floor)/2,pet?6:7,cloth)
+     limb(knee,(hip+floor)/2,foot,floor,6,cloth)
+     limb(foot,floor,foot-side*unit*2,floor,pet?5:6,pet?cloth:i?'#81412b':'#242538')
+     if(!pet)rect(foot-2*unit-side*unit,floor+unit,Math.ceil(4*unit),Math.ceil(unit),i?'#bb774a':white)
+   }
+ }
+ g.drawImage(cast,sx,sy,sw,Math.round(sh*cut),left,y-h-rise,w,Math.round(h*cut))
+ if(!pet){
+   for(const sign of [-1,1]){
+     if(sign===-1&&Math.abs(side)>.8)continue
+     const shoulder=x+sign*unit*(8-6*Math.abs(side))
+     const hand=shoulder+sign*side*sin(phase)*6*unit
+     const wrist=hip-unit*(3+2*Math.abs(sin(phase)))
+     limb(shoulder,hip-8*unit,hand,wrist,6,i?'#f6dfbf':'#363449')
+     limb(hand,wrist+unit,hand,wrist+2*unit,4,'#f9b281')
+   }
+ }
 }
 function star(x,y,r=10){
  g.beginPath();for(let i=0;i<10;i++){let b=i*Math.PI/5,q=i%2?r*.48:r;g.lineTo(x+q*sin(b),y-q*Math.cos(b))}g.fillStyle=gold;g.fill()
@@ -46,9 +85,10 @@ function pine(x,y,h=65){
  }
 }
 function snow(){for(let i=1;i<105;i++)rect((i*137+sin(time+i)*8)%640,(i*97+time*(8+i%17))%360,i%3?1:2,2,'#ffffffbd')}
+let mazeX=0,mazeY=0,mazeStart=-1
 let stick=-1,ox=0,oy=0,jx=0,jy=0,keys={},dir=0,px=0,py=0,count=0,lock=0,trail:any[]=[]
 const spots=[[158,150,'Snow'],[849,172,'Joca'],[500,85,'Estrela'],[500,476,'Árvore']]
-function go(m){mode=m;entered=time;beat=0;stick=-1;jx=jy=count=0;drag=-1;trail=[];lock=time+.22;px=0;py=0;if(m==='hill'){px=320;py=298}save()}
+function go(m){mode=m;entered=time;beat=0;stick=-1;jx=jy=count=0;drag=-1;trail=[];lock=time+.22;px=0;py=0;mazeStart=-1;if(m==='hill'){px=320;py=298}save()}
 function finish(i){s.done[i]=true;tone(19);go('map')}
 function controls(){
  let x=stick<0?71:ox,y=stick<0?285:oy
@@ -56,12 +96,14 @@ function controls(){
 }
 function facing(x,y){return (Math.round(Math.atan2(-x,y)*4/Math.PI)+8)%8}
 function world(dx,dy,dt){
+ const oldX=s.x,oldY=s.y
  let tx=s.x+dx*dt*103,ty=s.y+dy*dt*103
  const barriers=[[241,345,431,432],[450,56,472,139],[530,56,560,140],[190,142,273,226],[65,75,104,170],[553,109,633,190],[674,335,816,445],[371,135,442,196]]
  function ok(x,y){return x>90&&x<920&&y>56&&y<505&&!barriers.some(([l,u,r,b])=>x>l&&x<r&&y>u&&y<b)}
  if(ok(tx,s.y))s.x=tx
  if(ok(s.x,ty))s.y=ty
- if(dx||dy){dir=facing(dx,dy);if(!trail.length||D(s.x-trail[0][0],s.y-trail[0][1])>4){trail.unshift([s.x,s.y,dir]);trail.length=20}}
+ const moving=s.x!==oldX||s.y!==oldY
+ if(moving){dir=facing(dx,dy);if(!trail.length||D(s.x-trail[0][0],s.y-trail[0][1])>4){trail.unshift([s.x,s.y,dir]);trail.length=20}}
  let X=Math.round(Phaser.Math.Clamp(320-s.x,-360,0)),Y=Math.round(Phaser.Math.Clamp(180-s.y,-240,0))
  g.save();g.translate(X,Y);g.drawImage(village,0,0,1000,600)
  pine(500,476,54)
@@ -72,8 +114,8 @@ function world(dx,dy,dt){
  if(y+Y>=0&&y+Y<=360&&x+X>=0&&x+X<=640)label(name,x,Math.max(55-Y,y-49),15,gold,4)
  if(D(s.x-x,s.y-y)<61)near=i
  })
- for(let i=1;i>=0;i--)if(s.done[i]){let [x,y,d]=trail[8+i*8]||[s.x+(i?32:-32),s.y+12,0];actor(i+2,x,y,d,!!(dx||dy))}
- actor(0,s.x,s.y,dir,!!(dx||dy));g.restore()
+ for(let i=1;i>=0;i--)if(s.done[i]){let [x,y,d]=trail[8+i*8]||[s.x+(i?32:-32),s.y+12,0];actor(i+2,x,y,d,moving)}
+ actor(0,s.x,s.y,dir,moving);g.restore()
  let ready=s.done.every(Boolean)
  spots.forEach(([x,y,n],i)=>{if(s.done[i]||i===3&&!ready)return
  if(x+X>42&&x+X<598&&y+Y>74&&y+Y<355)return;let a=x+X-320,b=y+Y-180,r=Math.max(Math.abs(a)/264,Math.abs(b)/115)
@@ -115,9 +157,13 @@ function puzzles(dx,dy,dt){
  let endX=grid[0].length-1,endY=grid.length-1
  actor(ice?3:2,x0+n*endX+(ice?38:0),y0+n*endY+12)
  if(ice){circle(x0+n*px,y0+n*py,11,red);circle(x0+n*px-3,y0+n*py-3,4,gold)}
- else actor(0,x0+n*px,y0+n*py+13,dir,false,.72)
+ else {
+   const f=Math.min(1,(time-mazeStart)/.15)
+   actor(0,x0+n*(px+(mazeX-px)*(1-f)),y0+n*(py+(mazeY-py)*(1-f))+13,dir,f<1,.72)
+ }
  if((dx||dy)&&time>lock){
  let a=Math.abs(dx)>Math.abs(dy)?Math.sign(dx):0,b=a?0:Math.sign(dy);dir=facing(a,b)
+ if(!ice&&grid[py+b]?.[px+a]==='.'){mazeX=px;mazeY=py;mazeStart=time}
  while(grid[py+b]?.[px+a]==='.'){px+=a;py+=b;if(!ice)break}
  tone(ice?9:-4,.07);lock=time+(ice?.32:.155)
  if(px===endX&&py===endY)finish(ice?1:0)
@@ -143,19 +189,19 @@ function tree(){
  if(s.growth<2)button(s.growth?'Regar':'Plantar',313,326,135,()=>{s.growth++;save()})
  else if(s.growth===2){
  seq.forEach((i,j)=>{ornament(i,212+j*40,84);if(j<count)rect(201+j*40,102,22,4,gold)})
- for(let i=0;i<4;i++){let x=219+i*62;circle(x,326,23,navy);ornament(i,x,326);hits.push([x,326,50,50,()=>{
+ for(let i=0;i<4;i++){let y=98+i*60;circle(105,y,25,navy);ornament(i,105,y);hits.push([105,y,68,58,()=>{
  count=seq[count]===i?count+1:0;tone(count?i*3:-12)
  if(count===seq.length){s.growth++;save()}
  }])}
  }else{
  s.decor.slice(0,6).forEach(([i,x,y])=>ornament(i,x,y))
  if(n<6){
- for(let i=0;i<4;i++){let x=219+i*62;circle(x,326,23,navy);ornament(i,x,326);hits.push([x,326,50,50,()=>drag=i])}
- label(n+'/6',478,326,17,gold,4)
- }else if(n===6)button('Acender',313,326,134,()=>{s.decor.push([]);save()})
+ for(let i=0;i<4;i++){let y=98+i*60;circle(105,y,25,navy);ornament(i,105,y);hits.push([105,y,68,58,()=>drag=i])}
+ label(n+'/6',105,55,17,gold,4)
+ }else if(n===6)button('Acender',105,181,134,()=>{s.decor.push([]);save()})
  else{
  for(let i=0;i<30;i++){let y=102+i*5;circle(313+sin(i*.63)*i*2,y,3,i%2?white:gold)}
- circle(313,67,17,'#fffbb055');star(313,328,20);hits.push([313,328,70,55,()=>drag=4])
+ circle(313,67,17,'#fffbb055');circle(105,181,30,navy);star(105,181,22);hits.push([105,181,74,74,()=>drag=4])
  }
  if(drag>=0)ornament(drag,mx,my)
  }
@@ -198,7 +244,7 @@ function input(canvas){
  a??=new AudioContext();a.resume();canvas.setPointerCapture(e.pointerId)
  let [x,y]=point(e);mx=x;my=y
  for(let [u,v,w,h,f] of hits.slice().reverse())if(Math.abs(x-u)<w/2&&Math.abs(y-v)<h/2){f();tone();return}
- if(x<200&&y>155){stick=e.pointerId;ox=x;oy=y}
+ if(mode!=='tree'&&x<200&&y>155){stick=e.pointerId;ox=x;oy=y}
  }
  canvas.onpointermove=e=>{[mx,my]=point(e);if(e.pointerId===stick){let r=D(mx-ox,my-oy);jx=r<6?0:(mx-ox)/r;jy=r<6?0:(my-oy)/r}}
  canvas.onpointercancel=canvas.onpointerup=e=>{
