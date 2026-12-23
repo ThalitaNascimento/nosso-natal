@@ -8,7 +8,7 @@ C.width=640;C.height=360;g.imageSmoothingEnabled=false
 const navy='#182044',gold='#ffda78',white='#fff6df',red='#be3552',sin=Math.sin,D=Math.hypot
 let time=0, mode='home',entered=0,hits:any[]=[],drag=-1,mx=0,my=0
 type Pause={mode:string,px:number,py:number,count:number,dir:number,elapsed:number}
-let fresh=()=>({outside:false,jocaPause:null as null|{bx:number,by:number,done:boolean},afterRescue:-1,stage:0,done:[false,false,false],x:500,y:360,growth:0,decor:[] as number[][],end:false,paused:null as Pause|null})
+let fresh=()=>({outside:false,jocaPause:null as null|{bx:number,by:number,done:boolean,choice?:"yes"|"no"},afterRescue:-1,stage:0,done:[false,false,false],x:500,y:360,growth:0,decor:[] as number[][],end:false,paused:null as Pause|null})
 let s=fresh()
 try{Object.assign(s,JSON.parse(localStorage.natal));if(s.done.some(Boolean)||s.growth)s.outside=true}catch{}
 function save(){try{localStorage.natal=JSON.stringify(s);return true}catch{return false}}
@@ -414,7 +414,7 @@ function finish(i){
  go(['seed','box','summit'][i])
 }
 // The rescue beat runs in world coordinates alongside the regular followers.
-let rescue:{id:number,start:number,x:number,y:number,bx:number,by:number,smoke?:number,returnAt?:number}|null=null
+let rescue:{id:number,start:number,x:number,y:number,bx:number,by:number,choiceAt?:number,returnAt?:number}|null=null
 function startRescue(){
  const id=s.afterRescue
  const [bx,by]=bushes.reduce((best,b)=>D(b[0]-s.x,b[1]-s.y)<D(best[0]-s.x,best[1]-s.y)?b:best)
@@ -448,6 +448,13 @@ function rescuedDog(targetX,targetY){
    const heading=facing(x-event.x,y-event.y)
    actor(3,u,v,heading,true);track(2,u,v,heading)
  }else{
+   if(s.jocaPause?.choice==='no'){
+     const wag=sin(time*23)
+     for(let k=0;k<8;k++){
+       const u=x-7-k*(1.1+.45*wag),v=y-9-k*(1.2-.64*wag)
+       rect(u-2,v-2,5,5,'#241625');rect(u-1,v-1,3,3,k>5?'#985e3c':'#58414a')
+     }
+   }
    actor(3,x,y,6,false)
    if(lift>0){
      // Raised hind paw and a short arc toward the base of the bush.
@@ -502,34 +509,74 @@ function cigarette(x:number,y:number,t:number){
    rect(u-9,v,2,2,f>.9?'#ff681d':'#b35437')
    rect(u-1,v-1,4,4,'#ffc28b')
  }
- for(let j=0;j<6;j++){
-   const q=(t-1.16-j*.09)/.94
+ // Each wisp starts where the ember was when it was released.
+ for(let j=0;j<30;j++){
+   const born=.18+j*.06,q=(t-born)/.85
    if(q<0||q>1)continue
-   g.save();g.globalAlpha=.64*(1-q)
-   circle(x-17-q*17+sin(q*7+j)*2,y-27-q*23,2+Math.round(q*5),'#fff6ec')
+   const height=clamp((born-.18)/.52)*clamp((1.99-born)/.44)
+   const drift=sin(q*8+born*4)*3*q
+   g.save();g.globalAlpha=.75*(1-q)
+   rect(x-15-5*height-9*q+drift,y-15-12*height-28*q,2+Math.round(3*q),3,'#e1e6ff')
    g.restore()
+ }
+ for(let j=0;j<8;j++){
+   const q=(t-1.32-j*.055)/1.04
+   if(q<0||q>1)continue
+   g.save();g.globalAlpha=.58*(1-q)
+   circle(x-13-q*34+sin(q*8+j)*3,y-27-q*q*27+sin(j*3)*3,2+Math.round(q*7),'#fff6ec')
+   g.restore()
+ }
+}
+function sigh(x,y,t){
+ const dip=clamp(t/.42)*clamp((1.65-t)/.54)
+ // Hold the feet in place and pivot the head at the scarf.
+ g.save();g.beginPath();g.rect(x-26,y-23,52,26);g.clip()
+ actor(0,x,y,2);g.restore()
+ g.save();g.translate(x,y-23);g.rotate(-.25*dip)
+ g.beginPath();g.rect(-26,-29,52,32);g.clip()
+ actor(0,0,23,2);g.restore()
+ for(let i=0;i<4;i++){
+   const p=(t-.36-.09*i)/.82
+   if(p<0||p>1)continue
+   g.save();g.globalAlpha=.6*(1-p)
+   circle(x-12-p*24,y-24+sin(p*3)*5+i,2+Math.round(p*4),white);g.restore()
  }
 }
 function pauseDialogue(top:number){
  const event=rescue!,pause=s.jocaPause!
- if(event.smoke!==undefined&&!pause.done)return
- const lines=pause.done?['Agora sim, forças pra continuar!','Vamos atrás da estrela!']:
-    ['Já que você nos obrigou a pausar,','posso fumar um cigarrinho?']
+ const declined=pause.choice==='no'
+ if(pause.choice==='yes'&&!pause.done)return
+ const lines=pause.done
+   ?declined?['Bora, antes que ela volte e descubra que','não finalizamos a árvore que ela pediu.']
+            :['Agora sim, forças pra continuar!','Vamos atrás da estrela!']
+   :declined?['Nem no meu próprio jogo eu tenho paz…','Ai, ai, gatita.']
+            :['Já que você nos obrigou a pausar,','posso fumar um cigarrinho?']
  panel(72,top,456,82)
  label('Roberto',300,top+17,16,gold)
  lines.forEach((l,i)=>label(l,300,top+41+21*i,16))
- button('X',501,top+23,38,()=>{
-   if(pause.done){
+ if(declined&&!pause.done){
+   circle(297,top+88,4,navy);circle(289,top+96,3,navy)
+ }
+ if(pause.done){
+   action('Continuar',330,()=>{
      event.returnAt=time-event.start
      s.jocaPause=null
-   }else event.smoke=time
-   save()
- })
+     save()
+   })
+ }else if(!pause.choice){
+   const choose=(choice:'yes'|'no')=>{
+     pause.choice=choice
+     event.choiceAt=time
+     save()
+   }
+   action('Sim',230,()=>choose('yes'))
+   action('Não',280,()=>choose('no'),navy)
+ }
 }
 function world(dx,dy,dt){
  if(!rescue&&s.jocaPause){
    const {bx,by}=s.jocaPause
-   rescue={id:1,start:time-3,x:s.x,y:s.y,bx,by}
+   rescue={id:1,start:time-3,x:s.x,y:s.y,bx,by,choiceAt:s.jocaPause.choice&&!s.jocaPause.done?time:undefined}
  }
  if(!rescue&&s.afterRescue===1&&(dx||dy))startRescue()
  const age=rescue?time-rescue.start:0
@@ -538,8 +585,8 @@ function world(dx,dy,dt){
    save()
  }
  const talking=!!s.jocaPause
- const puff=rescue?.smoke===undefined?-1:time-rescue.smoke
- if(talking&&puff>=2.55&&!s.jocaPause!.done){s.jocaPause!.done=true;save()}
+ const elapsed=rescue?.choiceAt===undefined?-1:time-rescue.choiceAt
+ if(talking&&elapsed>=(s.jocaPause?.choice==="no"?3.6:2.8)&&!s.jocaPause!.done){s.jocaPause!.done=true;save()}
  if(talking){
    dx=dy=0
    dir=2
@@ -605,12 +652,15 @@ function world(dx,dy,dt){
      dog(i,x,y,d,moving,1,X,Y)
    }
  }
- actor(0,s.x,s.y,dir,moving)
- if(puff>=0&&puff<2.55)cigarette(s.x,s.y,puff)
- else frost(s.x,s.y,dir)
+ if(s.jocaPause?.choice==='no'&&elapsed>=0&&elapsed<1.65)sigh(s.x,s.y,elapsed)
+ else{
+   actor(0,s.x,s.y,dir,moving)
+   if(s.jocaPause?.choice==='yes'&&elapsed>=0&&elapsed<2.8)cigarette(s.x,s.y,elapsed)
+   else frost(s.x,s.y,dir)
+ }
  g.restore()
  if(!rescue&&s.afterRescue<0)thought()
- if(talking)pauseDialogue(Math.min(rescue!.by+Y,s.y+Y-40)<104?231:12)
+ if(talking){pauseDialogue(Math.min(rescue!.by+Y,s.y+Y-40)<104?231:12);return}
  let ready=s.done.every(Boolean)
  spots.forEach(([x,y,n],i)=>{if(i!==3||!ready)return
  if(x+X>42&&x+X<598&&y+Y>74&&y+Y<355)return;let a=x+X-320,b=y+Y-180,r=Math.max(Math.abs(a)/264,Math.abs(b)/115)
