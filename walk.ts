@@ -38,7 +38,8 @@ export function walkFrame(cast:HTMLImageElement, crop:number[],i:number,d:number
  const colors=palettes[i], pet=i>=2
  const side=[0,-.72,-1,-.72,0,.72,1,.72][d],front=[1,.7,0,-.7,-1,-.7,0,.7][d]
  const [sx,sy,sw,sh]=crop
- const top=2-bounce[k]
+ // Ground contact, compression and suspension for each diagonal pair.
+ const top=pet?[2,3,1,0,2,3,1,0][k]:2-bounce[k]
  // Clip without changing sampling of the original sprite.
  function body(bottom:number){
    ctx.save();ctx.beginPath();ctx.rect(0,0,w,top+bottom);ctx.clip()
@@ -102,7 +103,55 @@ export function walkFrame(cast:HTMLImageElement, crop:number[],i:number,d:number
        paw.forEach((row,r)=>line(i===3?row.slice(1,-1):row,x,start+r,depth<0))
      })
    }
-   body(baseY-top+2)
+   // Layer the head, ears and body independently. Keep the original pixel
+   // colours and use whole-pixel offsets so the coat stays sharp.
+   const sway=[0,1,1,1,0,-1,-1,-1][k]
+   const pitch=[0,1,1,0,0,1,1,0][k]
+   const flick=[0,1,0,-1,0,1,0,-1][k]
+   const shoulder=side===0?w/2:(side<0?12:w-12)
+   const neck=i===2?17:13
+   const cap=baseY-top+2
+   const offsetX=side===0?sway:Math.sign(side)*[0,-1,0,1,0,-1,0,1][k]
+   function layer(points:number[][],dx:number,dy:number){
+     ctx.save()
+     ctx.beginPath()
+     for(const [x,y] of points)ctx.lineTo(x+dx,top+y+dy)
+     ctx.closePath()
+     ctx.clip()
+     ctx.drawImage(cast,sx,sy,sw,sh,dx,top+dy,w,h)
+     ctx.restore()
+   }
+   // The neck overlaps the chest. The near ear lags the head on landing.
+   const back=side<0?w:0
+   const nose=w-back
+   const join=shoulder-Math.sign(side)*(front<0?12:10)
+   if(side===0){
+     layer([[0,neck-4],[w,neck-4],[w,cap],[0,cap]],0,0)
+     layer([[0,0],[w,0],[w,neck+2],[0,neck+2]],offsetX,pitch)
+   }else{
+     layer([[join,neck-7],[back,neck-7],[back,cap],[nose,cap],[nose,neck],[join,neck]],0,0)
+     layer([[nose,0],[join,0],[join,neck+1],[shoulder,neck+3],[nose,neck+3]],offsetX,pitch)
+     const tx=side<0?w-6:6
+     const ty=neck-4
+     const tail=i===2?['..000..','.03430.','0346430','0366320','.023210','..01210']:['..000..','.01210.','0123210','0122210','.011110','..01110']
+     for(let r=0;r<tail.length;r++){
+       for(let c=0;c<7;c++){
+         const p=tail[r][c]
+         if(p==='.')continue
+         ctx.fillStyle=i===2?colors[+p]:['#170f1d','#2b202e','#49394a','#796273'][+p]
+         ctx.fillRect(tx+(side<0?3-c:c-3)+Math.round(sway*(5-r)/5),ty+r+flick,1,1)
+       }
+     }
+   }
+   if(front>=0){
+     for(const sign of side===0?[-1,1]:[-Math.sign(side)]){
+       const ex=Math.round(shoulder+sign*(side===0?9:5))
+       const ey=neck-6
+       const shift=flick+sign*sway
+       layer([[ex-2,ey],[ex+3,ey],[ex+3,ey+6],[ex,ey+8],[ex-2,ey+6]],
+         offsetX+Math.sign(shift),pitch+flick)
+     }
+   }
  }
  atlas.set(id,canvas)
  return canvas

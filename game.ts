@@ -38,7 +38,7 @@ function actor(i,x,y,d=0,walk=false,scale=1){
  const sx=l[d],sy=u[i],sw=l[d+1]-sx,sh=u[i+1]-sy
  const left=Math.round(x-w/2)
  if(!walk){g.drawImage(cast,sx,sy,sw,sh,left,y-h,w,h);return}
- const k=Math.floor(time*[14,13,17,19][i])%8
+ const k=Math.floor(time*[14,13,14,16][i])%8
  const frame=walkFrame(cast,[sx,sy,sw,sh],i,d,k)
  g.drawImage(frame,left,y-h-Math.round(2*scale),w,h+Math.round(4*scale))
 }
@@ -110,8 +110,18 @@ function world(dx,dy,dt){
  circle(570,282,33,navy);circle(570,282,29,near>=0?red:'#56618b');label('A',570,282,25);hits.push([570,282,75,75,use])
  if(near>=0)label(near===3&&!ready?'Conclua as 3 missões':spots[near][2],551,231,14,white,4)
 }
-const maze=['.........#...','##.#.###.#.#.','...#...#...#.','.#####.#####.','.....#...#...','####.###.#.##','...#...#.#...','.#.###.#.###.','.#.....#.....']
-const lake=['...#.....','##.......','#...##...','#####...#','..#..#...','....#....','.#...##..']
+const maze=['.#.............#...', '.#.###.#######.###.', '.#...#...#...#...#.', '.###.###.#.#.###.#.', '.#.....#.#.#.....#.', '.#######.###.#.#.#.', '...#.....#...#.#.#.', '##.#.#####...###.#.', '.#...#.....#.#...#.', '.#####.###.#.#.###.', '...#.......#.#.#...', '.###.#####.###.###.', '.........#.........']
+const lake=['.#.####....', '..#.#.##...', '#...##....#', '#..........', '...####....', '..#....#...', '##.....#.##', '..#.#......', '#...#..##..']
+const bells=[[0,12],[18,0],[8,6]]
+function bell(x,y){
+ rect(x-2,y-8,4,3,navy);rect(x-6,y-5,12,10,navy)
+ rect(x-4,y-5,8,8,'#ef8e29');rect(x-3,y-4,5,6,gold)
+ rect(x-7,y+3,14,3,navy);rect(x-6,y+3,12,2,gold);rect(x-2,y+6,4,2,navy)
+}
+function restoreBoard(){
+ // Older saves use different walls and goals.
+ if((mode==='maze'||mode==='ice')&&(mode==='ice'?lake:maze)[py]?.[px]!=='.')px=py=count=0
+}
 function puzzles(dx,dy,dt){
  const ice=mode==='ice',hill=mode==='hill',grid=ice?lake:maze
  g.drawImage(village,0,0,640,360);rect(112,43,416,291,ice?"#6899c8":"#c2d4f6")
@@ -120,42 +130,55 @@ function puzzles(dx,dy,dt){
  let y=103+i*38
  rect(120,y,400,4,'#a7bce1')
  for(let j=0;j<3;j++){
- let x=115+(((time-entered)*(67+i*13)+j*160+i*17)%480)
+ let x=115+(((time-entered)*(89+i*13)+j*160+i*17)%480)
  if(i%2)x=640-x
  if(x<115||x>525)continue
  circle(x,y,14,'#617cac');circle(x,y-2,12,'#eefaff');circle(x-3,y-5,5,'white')
  if(D(px-x,py-11-y)<21){py=304;tone(-9)}
  }}
  px=Phaser.Math.Clamp(px+dx*dt*92,135,505);py=Phaser.Math.Clamp(py+dy*dt*92,60,312)
- star(320,62,15);actor(0,px,py,dx||dy?facing(dx,dy):4,dx||dy)
- if(D(px-320,py-62)<23)finish(2)
+ for(const [j,x] of [177,463].entries()){
+   if(count&(1<<j))continue
+   bell(x,64)
+   if(D(px-x,py-64)<20){count|=1<<j;tone(15)}
+ }
+ if(count===3)star(320,62,15)
+ actor(0,px,py,dx||dy?facing(dx,dy):4,dx||dy)
+ if(count===3&&D(px-320,py-62)<23)finish(2)
  }else{
- let n=ice?39:31,x0=320-n*(grid[0].length-1)/2,y0=ice?69:63
+ let n=ice?31:21,x0=320-n*(grid[0].length-1)/2,y0=ice?65:62
  grid.forEach((row,b)=>[...row].forEach((tile,a)=>{
  let x=x0+a*n,y=y0+b*n
  rect(x-n/2,y-n/2,n-1,n-1,ice?'#80caef':'#e1ebff')
- if(tile==='#'){if(ice){circle(x,y,17,'#446397');circle(x,y-3,14,'#d1fbff')}else pine(x,y+15,38)}
+ if(tile==='#'){if(ice){circle(x,y,14,'#446397');circle(x,y-2,11,'#d1fbff')}else pine(x,y+10,24)}
  else if(ice)rect(x-13,y-13,14,2,'#c2f5ff')
  else if((a+b)%2===0){rect(x-5,y,4,6,'#b6c9ec');rect(x+3,y-5,4,6,'#b6c9ec')}
  }))
+ if(!ice)bells.forEach(([a,b],j)=>{
+   if(!(count&(1<<j)))bell(x0+a*n,y0+b*n)
+ })
  let endX=grid[0].length-1,endY=grid.length-1
- actor(ice?3:2,x0+n*endX+(ice?38:0),y0+n*endY+12)
+ actor(ice?3:2,x0+n*endX+(ice?38:0),y0+n*endY+10,0,false,ice?1:.8)
  if(ice){circle(x0+n*px,y0+n*py,11,red);circle(x0+n*px-3,y0+n*py-3,4,gold)}
  else {
    const f=Math.min(1,(time-mazeStart)/.15)
-   actor(0,x0+n*(px+(mazeX-px)*(1-f)),y0+n*(py+(mazeY-py)*(1-f))+13,dir,f<1,.72)
+   actor(0,x0+n*(px+(mazeX-px)*(1-f)),y0+n*(py+(mazeY-py)*(1-f))+9,dir,f<1,.56)
  }
  if((dx||dy)&&time>lock){
  let a=Math.abs(dx)>Math.abs(dy)?Math.sign(dx):0,b=a?0:Math.sign(dy);dir=facing(a,b)
  if(!ice&&grid[py+b]?.[px+a]==='.'){mazeX=px;mazeY=py;mazeStart=time}
  while(grid[py+b]?.[px+a]==='.'){px+=a;py+=b;if(!ice)break}
  tone(ice?9:-4,.07);lock=time+(ice?.32:.155)
- if(px===endX&&py===endY)finish(ice?1:0)
+ if(!ice)bells.forEach(([x,y],j)=>{
+   if(px===x&&py===y&&!(count&(1<<j))){count|=1<<j;tone(17)}
+ })
+ if(px===endX&&py===endY&&(ice||count===7))finish(ice?1:0)
  }
  if(ice)button('Reiniciar',573,223,104,()=>{px=py=0})
  }
  controls();panel(99,5,442,36)
- label(hill?'Desvie das bolas e pegue a estrela':ice?'Deslize a bola até Joca • ela só para em obstáculos':'Atravesse o bosque até Snow',320,23,15)
+ const total=[1,2,4].filter(bit=>count&bit).length
+ label(hill?(count===3?'Pegue a estrela!':'Desvie das bolas e pegue os sinos • '+total+'/2'):ice?'Deslize a bola até Joca • ela só para em obstáculos':count===7?'Encontre Snow!':'Pegue os sinos e encontre Snow • '+total+'/3',320,23,15)
  button('Voltar',48,23,82,()=>go('map'))
 }
 function ornament(i,x,y){
@@ -170,11 +193,16 @@ function tree(){
  let message=['Plante a semente do Snow','Regue o broto','Repita a sequência de cores','Arraste os enfeites do Joca para a árvore'][s.growth]
  if(n>=6)message=n===6?'Ligue o pisca-pisca':'Arraste a estrela até o topo'
  panel(95,4,450,36);label(message,320,22,16)
- if(s.growth<2)button(s.growth?'Regar':'Plantar',313,326,135,()=>{s.growth++;save()})
+ if(s.growth<2)button(s.growth?'Regar':'Plantar',313,326,135,()=>{s.growth++;entered=time;save()})
  else if(s.growth===2){
- seq.forEach((i,j)=>{ornament(i,212+j*40,84);if(j<count)rect(201+j*40,102,22,4,gold)})
+ const preview=time-entered<4
+ label(preview?'Memorize as seis cores':'Toque nas cores de memória',320,125,16,white,4)
+ seq.forEach((i,j)=>{if(preview||j<count)ornament(i,212+j*40,84);else circle(212+j*40,84,10,navy)
+ if(j<count)rect(201+j*40,102,22,4,gold)})
+ button('Rever',494,185,97,()=>{count=0;entered=time})
  for(let i=0;i<4;i++){let y=98+i*60;circle(105,y,25,navy);ornament(i,105,y);hits.push([105,y,68,58,()=>{
- count=seq[count]===i?count+1:0;tone(count?i*3:-12)
+ if(preview)return
+ count=seq[count]===i?count+1:0;if(!count)entered=time;tone(count?i*3:-12)
  if(count===seq.length){s.growth++;save()}
  }])}
  }else{
@@ -284,7 +312,7 @@ function continueGame(){
  s.paused=null
  go(paused.mode)
  px=paused.px;py=paused.py;count=paused.count;dir=paused.dir
- entered=time-paused.elapsed
+ entered=time-paused.elapsed;restoreBoard()
 }
 function screenControl(y:number){
  const inward=full()||installed()
@@ -334,7 +362,7 @@ try{
  sessionStorage.removeItem(resumeKey)
  if(snapshot && snapshot.saved===localStorage.natal && Date.now()-snapshot.at<120000){
    mode=snapshot.mode;px=snapshot.px;py=snapshot.py;count=snapshot.count
-   dir=snapshot.dir;sound=snapshot.sound;entered=-snapshot.elapsed
+   dir=snapshot.dir;sound=snapshot.sound;entered=-snapshot.elapsed;restoreBoard()
  }
 }catch{}
 function checkpoint(){
