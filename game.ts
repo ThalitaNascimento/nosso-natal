@@ -1,3 +1,4 @@
+import {walkFrame} from './walk'
 import Phaser from 'phaser'
 import '@fontsource/pixelify-sans/latin-700.css'
 const C=document.createElement('canvas'),g=C.getContext('2d')!
@@ -35,44 +36,9 @@ function actor(i,x,y,d=0,walk=false,scale=1){
  const sx=l[d],sy=u[i],sw=l[d+1]-sx,sh=u[i+1]-sy
  const left=Math.round(x-w/2)
  if(!walk){g.drawImage(cast,sx,sy,sw,sh,left,y-h,w,h);return}
- // Articulated pixel limbs. The supporting foot travels opposite the heading.
- const pet=i>=2,side=sin(d*Math.PI/4),front=Math.cos(d*Math.PI/4)
- const phase=Math.floor((time*(pet?3.3:2.55)+i*.21)*8)*Math.PI/4
- const unit=h/(pet?32:49),rise=Math.round(Math.abs(Math.cos(phase))*1.5*unit)
- const cut=pet?.746:.764,hip=y-h+Math.round(h*cut)-rise
- const ink='#231c2b',cloth=['#426297','#edcfaf','#f1bf84','#b47240'][i]
- function limb(ax,ay,bx,by,width,color){
-   const size=Math.round(width*unit)
-   for(let pass=0;pass<2;pass++){
-     const r=Math.max(1,size-pass*2)
-     for(let k=0;k<=8;k++)rect(ax+(bx-ax)*k/8-r/2,ay+(by-ay)*k/8-r/2,r,r,pass?color:ink)
-   }
- }
- for(const sign of [-1,1]){
-   for(const pair of pet?[-1,1]:[1]){
-     const angle=phase+(sign*pair<0?Math.PI:0)
-     const stride=sin(angle),lift=Math.max(0,Math.cos(angle))
-     const base=x+unit*(sign*(pet?5:4)*Math.abs(front)+pair*(pet?8:1)*side)
-     const foot=base-side*stride*unit*(pet?4:6)
-     const floor=y-unit*(3+lift*4+(pet?(1-pair*front):0)-front*stride*1.6)
-     const knee=(base+foot)/2-side*lift*unit*2
-     limb(base,hip-1,knee,(hip+floor)/2,pet?6:7,cloth)
-     limb(knee,(hip+floor)/2,foot,floor,6,cloth)
-     limb(foot,floor,foot-side*unit*2,floor,pet?5:6,pet?cloth:i?'#81412b':'#242538')
-     if(!pet)rect(foot-2*unit-side*unit,floor+unit,Math.ceil(4*unit),Math.ceil(unit),i?'#bb774a':white)
-   }
- }
- g.drawImage(cast,sx,sy,sw,Math.round(sh*cut),left,y-h-rise,w,Math.round(h*cut))
- if(!pet){
-   for(const sign of [-1,1]){
-     if(sign===-1&&Math.abs(side)>.8)continue
-     const shoulder=x+sign*unit*(8-6*Math.abs(side))
-     const hand=shoulder+sign*side*sin(phase)*6*unit
-     const wrist=hip-unit*(3+2*Math.abs(sin(phase)))
-     limb(shoulder,hip-8*unit,hand,wrist,6,i?'#f6dfbf':'#363449')
-     limb(hand,wrist+unit,hand,wrist+2*unit,4,'#f9b281')
-   }
- }
+ const k=Math.floor(time*[14,13,17,19][i])%8
+ const frame=walkFrame(cast,[sx,sy,sw,sh],i,d,k)
+ g.drawImage(frame,left,y-h-Math.round(2*scale),w,h+Math.round(4*scale))
 }
 function star(x,y,r=10){
  g.beginPath();for(let i=0;i<10;i++){let b=i*Math.PI/5,q=i%2?r*.48:r;g.lineTo(x+q*sin(b),y-q*Math.cos(b))}g.fillStyle=gold;g.fill()
@@ -103,7 +69,11 @@ function world(dx,dy,dt){
  if(ok(tx,s.y))s.x=tx
  if(ok(s.x,ty))s.y=ty
  const moving=s.x!==oldX||s.y!==oldY
- if(moving){dir=facing(dx,dy);if(!trail.length||D(s.x-trail[0][0],s.y-trail[0][1])>4){trail.unshift([s.x,s.y,dir]);trail.length=20}}
+ if(moving){
+   dir=facing(s.x-oldX,s.y-oldY)
+   trail.unshift([s.x,s.y,dir,D(s.x-oldX,s.y-oldY)])
+   if(trail.length>160)trail.pop()
+ }
  let X=Math.round(Phaser.Math.Clamp(320-s.x,-360,0)),Y=Math.round(Phaser.Math.Clamp(180-s.y,-240,0))
  g.save();g.translate(X,Y);g.drawImage(village,0,0,1000,600)
  pine(500,476,54)
@@ -114,7 +84,19 @@ function world(dx,dy,dt){
  if(y+Y>=0&&y+Y<=360&&x+X>=0&&x+X<=640)label(name,x,Math.max(55-Y,y-49),15,gold,4)
  if(D(s.x-x,s.y-y)<61)near=i
  })
- for(let i=1;i>=0;i--)if(s.done[i]){let [x,y,d]=trail[8+i*8]||[s.x+(i?32:-32),s.y+12,0];actor(i+2,x,y,d,moving)}
+ // Follow by distance along the path, interpolating even between close samples.
+ for(let i=1;i>=0;i--)if(s.done[i]){
+   const spacing=38*(i+1)
+   let remaining=spacing,x=s.x,y=s.y,d=0
+   for(let j=0;j<trail.length-1;j++){
+     const [ax,ay,heading,len]=trail[j], [bx,by]=trail[j+1]
+     const f=Math.min(1,remaining/len)
+     x=ax+(bx-ax)*f;y=ay+(by-ay)*f;d=heading
+     remaining=Math.max(0,remaining-len)
+     if(!remaining)break
+   }
+   actor(i+2,x+remaining/spacing*(i?32:-32),y+remaining/spacing*12,d,moving)
+ }
  actor(0,s.x,s.y,dir,moving);g.restore()
  let ready=s.done.every(Boolean)
  spots.forEach(([x,y,n],i)=>{if(s.done[i]||i===3&&!ready)return
