@@ -552,17 +552,39 @@ function chimney(){
 
 function group(t=1){
  if(mode==='final'){
-   const elapsed=time-entered,run=clamp(elapsed/.86),hug=clamp((elapsed-.86)/.25)
-   const x=286+36*run,y=387-35*run
+   const elapsed=time-entered
+   const run=clamp(elapsed/.86),close=clamp((elapsed-.86)/.34)
+   const ease=close*close*(3-2*close)
+   const sway=Math.round(1.4*ease*sin((elapsed-1.2)*3))
+   const x=Math.round(286+31*run+7*ease)+sway,y=673-x+2*sway
    actor(0,x,266,6,run<1,1.65)
-   actor(1,y,266,2,run<1,1.65)
-   if(hug){
-     for(let j=0;j<7*hug;j++){
-       const u=x+4+j*4,v=235-Math.round(4*sin(j*.46))
-       rect(u,v,7,9,'#321b27');rect(u,v+2,6,5,j>4?'#ffc18b':'#b82435')
+   actor(1,y,266,close>.63?3:2,run<1,1.65)
+   if(close>.3){
+     // Fixed-length knit sleeve poses, from the shoulder around the coat.
+     const pose=close<.5?0:close<.72?1:2
+     if(pose===2){
+       // Cover the idle hands with the lower edges of both coats.
+       rect(x+2,241,9,5,"#241d2b")
+       rect(x+3,241,6,3,"#413748")
+       rect(y-14,241,7,4,"#9d6546")
+       rect(y-12,242,5,5,"#eac097")
      }
-     label('♥',337,175+sin(elapsed*4)*3,22,'#ff4663',4)
+     const elbowX=y-[5,7,9][pose],elbowY=[241,239,236][pose]
+     const wristX=elbowX-[7,10,11][pose],wristY=elbowY-[0,3,4][pose]
+     const seam=(ax,ay,bx,by,r,color)=>{
+       for(let j=0;j<=10;j++)circle(Math.round(ax+(bx-ax)*j/10),Math.round(ay+(by-ay)*j/10),r,color)
+     }
+     for(const [r,color] of [[6,'#240f18'],[4,'#c98e64']] as const){
+       seam(y,233,elbowX,elbowY,r,color)
+       seam(elbowX,elbowY,wristX,wristY,r,color)
+     }
+     seam(y,232,elbowX,elbowY-1,3,'#fff1d0')
+     seam(elbowX,elbowY-1,wristX,wristY-1,3,'#ffe6c1')
+     rect(wristX-6,wristY-4,7,8,'#2a1215')
+     rect(wristX-5,wristY-3,5,6,'#db7843')
+     rect(wristX-5,wristY-3,5,4,'#ffc284')
    }
+   if(close===1)label('♥',337,175+sin(elapsed*4)*3,22,'#ff4663',4)
    const f=clamp(elapsed/1.5)
    for(let i=0;i<2;i++){
      const jump=Math.abs(sin(elapsed*7+i))*14*clamp((4-elapsed)/1.3)
