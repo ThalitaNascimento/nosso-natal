@@ -1,0 +1,220 @@
+import Phaser from 'phaser'
+import '@fontsource/pixelify-sans/latin-700.css'
+const C=document.createElement('canvas'),g=C.getContext('2d')!
+C.width=640;C.height=360;g.imageSmoothingEnabled=false
+const navy='#182044',gold='#ffda78',white='#fff6df',red='#be3552',sin=Math.sin,D=Math.hypot
+let time=0, mode='home',entered=0,hits:any[]=[],drag=-1,mx=0,my=0
+let fresh=()=>({done:[false,false,false],x:500,y:360,growth:0,decor:[] as number[][],end:false})
+let s=fresh()
+try{Object.assign(s,JSON.parse(localStorage.natal))}catch{}
+function save(){try{localStorage.natal=JSON.stringify(s)}catch{}}
+function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)}
+function circle(x,y,r,c){for(let i=-r;i<r;i+=2){let w=Math.round(Math.sqrt(r*r-i*i));rect(x-w,y+i,w*2,2,c)}}
+function panel(x,y,w,h,c=navy){rect(x+3,y,w-6,h+3,'#101431');rect(x,y+3,w,h-3,'#101431');rect(x+2,y+3,w-4,h-6,'#fde3ae');rect(x+4,y+5,w-8,h-10,c)}
+function label(t,x,y,z=14,c=white,edge=0){
+ g.font='700 '+z+'px "Pixelify Sans",sans-serif';g.textAlign='center';g.textBaseline='middle'
+ if(edge){g.lineJoin='round';g.strokeStyle=navy;g.lineWidth=edge;g.strokeText(t,x,y+2);g.strokeText(t,x,y)}
+ g.fillStyle=c;g.fillText(t,x,y)
+}
+function button(t,x,y,w,f,c=red){panel(x-w/2,y-18,w,36,c);label(t,x,y,15);hits.push([x,y,w,38,f])}
+let sound=true,a:AudioContext,beat=0
+function tone(n=12,d=.17,vol=.04){
+ if(!sound||!a)return
+ let o=a.createOscillator(),v=a.createGain();o.type='triangle';o.frequency.value=261.63*2**(n/12);o.connect(v);v.connect(a.destination);v.gain.value=vol;v.gain.exponentialRampToValueAtTime(.0001,a.currentTime+d);o.start();o.stop(a.currentTime+d)
+}
+const songs=[[4,4,4,-1,4,4,4,-1,4,7,0,2,4,-1,-1,-1,5,5,5,5,5,4,4,4,4,2,2,4,2,-1,7,-1],[7,5,4,2,0,2,4,0,2,4,5,2,4,2,0,-1],[0,7,3,7,5,8,7,3,2,5,9,5,7,5,3,2],[0,5,5,5,7,9,9,9,9,7,9,10,4,7,5,-1],[7,-1,9,7,4,-1,7,-1,9,7,4,-1,14,14,11,-1,12,12,7,-1]]
+setInterval(()=>{if(document.hidden)return
+ let k=['home','map','maze','ice','hill','tree','final','letter','gift'].indexOf(mode),song=songs[k<2?k:k<5?2:k===5?3:4],n=song[beat++%song.length];if(n>=0){tone(n,.55,.029);if(beat%4===1)tone(n-12,.8,.022)}},295)
+let village=new Image();village.src='map.png'
+let cast=new Image(),bg=new Image()
+cast.src='cast.png';bg.src='winter.png'
+function actor(i,x,y,d=0,walk=false,scale=1){
+ let l=[106,310,520,730,925,1102,1300,1492,1720],u=[29,271,506,694,857],h=Math.round([49,46,32,25][i]*scale),w=Math.round(h*[.91,.94,1.13,1.37][i])
+ x=Math.round(x);y=Math.round(y)
+ rect(x-w*.24,y-3,Math.round(w*.48),5,'#34396855')
+ let step=walk?Math.sin(time*17):0
+ g.drawImage(cast,l[d],u[i],l[d+1]-l[d],u[i+1]-u[i],Math.round(x-w/2+step*1.5),y-h-Math.round(Math.abs(step)*3),w,h)
+}
+function star(x,y,r=10){
+ g.beginPath();for(let i=0;i<10;i++){let b=i*Math.PI/5,q=i%2?r*.48:r;g.lineTo(x+q*sin(b),y-q*Math.cos(b))}g.fillStyle=gold;g.fill()
+}
+function pine(x,y,h=65){
+ rect(x-5,y-19,10,19,'#694754')
+ for(let i=2;i>=0;i--)for(let j=0;j<10;j++){
+ let w=Math.round(h*(.04+j*(.023+i*.005))),k=y-h+h*i*.21+j*h*.045
+ rect(x-w,k,2*w,Math.ceil(h*.046),['#f9fcff','#d9edff','#adc8ef','#6488bd','#305c79','#245469','#22626b','#16485a','#163857','#162d50'][j])
+ }
+}
+function snow(){for(let i=1;i<105;i++)rect((i*137+sin(time+i)*8)%640,(i*97+time*(8+i%17))%360,i%3?1:2,2,'#ffffffbd')}
+let stick=-1,ox=0,oy=0,jx=0,jy=0,keys={},dir=0,px=0,py=0,count=0,lock=0,trail:any[]=[]
+const spots=[[158,150,'Snow'],[849,172,'Joca'],[500,85,'Estrela'],[500,476,'Árvore']]
+function go(m){mode=m;entered=time;beat=0;stick=-1;jx=jy=count=0;drag=-1;trail=[];lock=time+.22;px=0;py=0;if(m==='hill'){px=320;py=298}save()}
+function finish(i){s.done[i]=true;tone(19);go('map')}
+function controls(){
+ let x=stick<0?71:ox,y=stick<0?285:oy
+ circle(x,y,46,'#16234988');circle(x,y,42,'#ffffff44');circle(x+jx*26,y+jy*26,18,'#24325ccc');circle(x+jx*26,y+jy*26,14,white)
+}
+function facing(x,y){return (Math.round(Math.atan2(-x,y)*4/Math.PI)+8)%8}
+function world(dx,dy,dt){
+ let tx=s.x+dx*dt*103,ty=s.y+dy*dt*103
+ const barriers=[[241,345,431,432],[450,56,472,139],[530,56,560,140],[190,142,273,226],[65,75,104,170],[553,109,633,190],[674,335,816,445],[371,135,442,196]]
+ function ok(x,y){return x>90&&x<920&&y>56&&y<505&&!barriers.some(([l,u,r,b])=>x>l&&x<r&&y>u&&y<b)}
+ if(ok(tx,s.y))s.x=tx
+ if(ok(s.x,ty))s.y=ty
+ if(dx||dy){dir=facing(dx,dy);if(!trail.length||D(s.x-trail[0][0],s.y-trail[0][1])>4){trail.unshift([s.x,s.y,dir]);trail.length=20}}
+ let X=Math.round(Phaser.Math.Clamp(320-s.x,-360,0)),Y=Math.round(Phaser.Math.Clamp(180-s.y,-240,0))
+ g.save();g.translate(X,Y);g.drawImage(village,0,0,1000,600)
+ pine(500,476,54)
+ let near=-1
+ spots.forEach(([x,y,name],i)=>{
+ if(s.done[i])return
+ if(i<2)actor(i+2,x,y);if(i===2)star(x,y,19)
+ if(y+Y>=0&&y+Y<=360&&x+X>=0&&x+X<=640)label(name,x,Math.max(55-Y,y-49),15,gold,4)
+ if(D(s.x-x,s.y-y)<61)near=i
+ })
+ for(let i=1;i>=0;i--)if(s.done[i]){let [x,y,d]=trail[8+i*8]||[s.x+(i?32:-32),s.y+12,0];actor(i+2,x,y,d,!!(dx||dy))}
+ actor(0,s.x,s.y,dir,!!(dx||dy));g.restore()
+ let ready=s.done.every(Boolean)
+ spots.forEach(([x,y,n],i)=>{if(s.done[i]||i===3&&!ready)return
+ if(x+X>42&&x+X<598&&y+Y>74&&y+Y<355)return;let a=x+X-320,b=y+Y-180,r=Math.max(Math.abs(a)/264,Math.abs(b)/115)
+ if(y+Y<0||y+Y>360||x+X<0||x+X>640)label(n,320+a/r,180+b/r,14,gold,5)})
+ panel(9,7,364,36);label(ready?'Volte à árvore para plantar':'Explore a vila   •   '+s.done.filter(Boolean).length+'/3   •   Chegue perto e toque A',191,25,14)
+ controls()
+ let use=()=>{if(near>=0&&(near<3||ready))go(['maze','ice','hill','tree'][near])}
+ circle(570,282,33,navy);circle(570,282,29,near>=0?red:'#56618b');label('A',570,282,25);hits.push([570,282,75,75,use])
+ if(near>=0)label(near===3&&!ready?'Conclua as 3 missões':spots[near][2],551,231,14,white,4)
+}
+const maze=['...#.....#...','##.#.###.#.#.','...#...#...#.','.#####.#####.','.....#...#...','####.###.#.##','...#...#.#...','.#.###.#.###.','.#.....#.....']
+const lake=['...#.....','##.......','#...##...','#####...#','..#..#...','....#....','.#...##..']
+function puzzles(dx,dy,dt){
+ const ice=mode==='ice',hill=mode==='hill',grid=ice?lake:maze
+ g.drawImage(village,0,0,640,360);rect(112,43,416,291,ice?"#6899c8":"#c2d4f6")
+ if(hill){
+ for(let i=0;i<5;i++){
+ let y=103+i*38
+ rect(120,y,400,4,'#a7bce1')
+ for(let j=0;j<3;j++){
+ let x=115+((time*(67+i*13)+j*160+i*17)%480)
+ if(i%2)x=640-x
+ if(x<115||x>525)continue
+ circle(x,y,14,'#617cac');circle(x,y-2,12,'#eefaff');circle(x-3,y-5,5,'white')
+ if(D(px-x,py-11-y)<21){py=304;tone(-9)}
+ }}
+ px=Phaser.Math.Clamp(px+dx*dt*92,135,505);py=Phaser.Math.Clamp(py+dy*dt*92,60,312)
+ star(320,62,15);actor(0,px,py,dx||dy?facing(dx,dy):4,dx||dy)
+ if(D(px-320,py-62)<23)finish(2)
+ }else{
+ let n=ice?39:31,x0=320-n*(grid[0].length-1)/2,y0=ice?69:63
+ grid.forEach((row,b)=>[...row].forEach((tile,a)=>{
+ let x=x0+a*n,y=y0+b*n
+ rect(x-n/2,y-n/2,n-1,n-1,ice?'#80caef':'#e1ebff')
+ if(tile==='#'){if(ice){circle(x,y,17,'#446397');circle(x,y-3,14,'#d1fbff')}else pine(x,y+15,38)}
+ else if(ice)rect(x-13,y-13,14,2,'#c2f5ff')
+ else if((a+b)%2===0){rect(x-5,y,4,6,'#b6c9ec');rect(x+3,y-5,4,6,'#b6c9ec')}
+ }))
+ let endX=grid[0].length-1,endY=grid.length-1
+ actor(ice?3:2,x0+n*endX+(ice?38:0),y0+n*endY+12)
+ if(ice){circle(x0+n*px,y0+n*py,11,red);circle(x0+n*px-3,y0+n*py-3,4,gold)}
+ else actor(0,x0+n*px,y0+n*py+13,dir,false,.72)
+ if((dx||dy)&&time>lock){
+ let a=Math.abs(dx)>Math.abs(dy)?Math.sign(dx):0,b=a?0:Math.sign(dy);dir=facing(a,b)
+ while(grid[py+b]?.[px+a]==='.'){px+=a;py+=b;if(!ice)break}
+ tone(ice?9:-4,.07);lock=time+(ice?.32:.155)
+ if(px===endX&&py===endY)finish(ice?1:0)
+ }
+ if(ice)button('Reiniciar',573,223,104,()=>{px=py=0})
+ }
+ controls();panel(99,5,442,36)
+ label(hill?'Desvie das bolas e pegue a estrela':ice?'Deslize a bola até Joca • ela só para em obstáculos':'Atravesse o bosque até Snow',320,23,15)
+ button('Voltar',48,23,82,()=>go('map'))
+}
+function ornament(i,x,y){
+ if(i===4)return star(x,y,19)
+ rect(x-4,y-15,8,7,gold);circle(x,y,12,navy);circle(x,y,10,[red,gold,'#5ecfff','#eb88d3'][i]);rect(x-5,y-6,5,4,'white')
+}
+const seq=[0,2,1,0,3,2]
+function tree(){
+ g.drawImage(village,0,0,640,360);rect(0,0,640,360,"#11194277");let h=[0,49,90,218][s.growth],n=s.decor.length
+ if(h)pine(313,285,h)
+ rect(287,266,52,29,'#9d3944');rect(282,261,62,9,'#f56755')
+ let message=['Plante a semente do Snow','Regue o broto','Repita a sequência de cores','Arraste os enfeites do Joca para a árvore'][s.growth]
+ if(n>=6)message=n===6?'Ligue o pisca-pisca':'Arraste a estrela até o topo'
+ panel(95,4,450,36);label(message,320,22,16)
+ if(s.growth<2)button(s.growth?'Regar':'Plantar',313,326,135,()=>{s.growth++;save()})
+ else if(s.growth===2){
+ seq.forEach((i,j)=>{ornament(i,212+j*40,84);if(j<count)rect(201+j*40,102,22,4,gold)})
+ for(let i=0;i<4;i++){let x=219+i*62;circle(x,326,23,navy);ornament(i,x,326);hits.push([x,326,50,50,()=>{
+ count=seq[count]===i?count+1:0;tone(count?i*3:-12)
+ if(count===seq.length){s.growth++;save()}
+ }])}
+ }else{
+ s.decor.slice(0,6).forEach(([i,x,y])=>ornament(i,x,y))
+ if(n<6){
+ for(let i=0;i<4;i++){let x=219+i*62;circle(x,326,23,navy);ornament(i,x,326);hits.push([x,326,50,50,()=>drag=i])}
+ label(n+'/6',478,326,17,gold,4)
+ }else if(n===6)button('Acender',313,326,134,()=>{s.decor.push([]);save()})
+ else{
+ for(let i=0;i<30;i++){let y=102+i*5;circle(313+sin(i*.63)*i*2,y,3,i%2?white:gold)}
+ circle(313,67,17,'#fffbb055');star(313,328,20);hits.push([313,328,70,55,()=>drag=4])
+ }
+ if(drag>=0)ornament(drag,mx,my)
+ }
+}
+function group(t=1){
+ actor(0,296,271,0,false,1.8);actor(1,343+(1-t)*182-(mode==="home"?0:12*t),271,t<1?2:0,t<1,1.8)
+ actor(2,229,279,0,false,1.72);actor(3,404,279,0,false,1.65)
+}
+function render(dt){
+ hits=[];time+=dt
+ if(bg.naturalWidth)g.drawImage(bg,0,0,640,360)
+ let dx=jx+(keys['ArrowRight']?1:0)-(keys['ArrowLeft']?1:0),dy=jy+(keys['ArrowDown']?1:0)-(keys['ArrowUp']?1:0),r=Math.max(1,D(dx,dy))
+ dx/=r;dy/=r
+ if(mode==='home'){
+ label('Um Natal',320,62,55,white,7);label('Só Nosso',320,117,61,gold,7)
+ star(177,96,8);star(463,96,8);group()
+ button(s.end?'Rever final':s.growth||s.done.some(Boolean)?'Continuar':'Começar',320,315,170,()=>go(s.end?'final':s.growth?'tree':'map'))
+ }else if(mode==='map')world(dx,dy,dt)
+ else if(['maze','ice','hill'].includes(mode))puzzles(dx,dy,dt)
+ else if(mode==='tree')tree()
+ else{
+ let t=time-entered
+ group(mode==='final'?Math.min(1,t/2):1)
+ if(mode==='final'){
+ if(t>2){label('♥',320,158+sin(time*3)*4,24,'#fa4965',4);label('Feliz Natal, Roberto!',320,87,30,gold,6);button('Abrir carta',320,319,150,()=>go('letter'))}
+ }else if(mode==='letter'){
+ panel(60,9,520,171)
+ ;['Roberto,','Se eu pudesse escolher qualquer mundo para viver,','escolheria sempre aquele em que estamos juntos.','Porque, onde quer que eu esteja, nós dois sempre seremos o suficiente.','Que a gente continue construindo nossa história, desbloqueando','novas aventuras e comemorando muitos Natais juntos.','Amo você!   ♥   Thalita'].forEach((l,i)=>label(l,320,30+i*21,i===0||i===6?16:13,i===0||i===6?gold:white))
+ button('Última missão',320,319,174,()=>go('gift'))
+ }else{
+ panel(98,20,444,143);label('Missão especial',320,49,23,gold);label('Saia do jogo e vamos abrir nossos presentes',320,81,16);label('embaixo da nossa árvore de Natal.',320,103,16);label('Feliz Natal!',320,134,21,gold)
+ button('Salvar foto',234,320,148,()=>{let link=document.createElement('a');link.download='Nosso-Natal.png';link.href=C.toDataURL();link.click()})
+ button('Jogar de novo',403,320,160,()=>{s=fresh();go('home')},navy)
+ }}
+ snow();button(sound?'♫':'×',609,24,43,()=>sound=!sound,navy)
+}
+function point(e){let b=e.target.getBoundingClientRect();return [(e.clientX-b.left)*640/b.width,(e.clientY-b.top)*360/b.height]}
+function input(canvas){
+ canvas.onpointerdown=e=>{
+ a??=new AudioContext();a.resume();canvas.setPointerCapture(e.pointerId)
+ let [x,y]=point(e);mx=x;my=y
+ for(let [u,v,w,h,f] of hits.slice().reverse())if(Math.abs(x-u)<w/2&&Math.abs(y-v)<h/2){f();tone();return}
+ if(x<200&&y>155){stick=e.pointerId;ox=x;oy=y}
+ }
+ canvas.onpointermove=e=>{[mx,my]=point(e);if(e.pointerId===stick){let r=D(mx-ox,my-oy);jx=r<6?0:(mx-ox)/r;jy=r<6?0:(my-oy)/r}}
+ canvas.onpointercancel=canvas.onpointerup=e=>{
+ if(stick===e.pointerId){stick=-1;jx=jy=0;lock=time+.04}
+ if(drag>=0){let [x,y]=point(e)
+ if(drag===4&&D(x-313,y-67)<37){s.end=true;go('final')}
+ else if(drag<4&&y>98&&y<252&&Math.abs(x-313)<(y-60)*.42){s.decor.push([drag,x,y]);tone(15);save()}
+ drag=-1}
+ }
+ onkeydown=e=>{keys[e.key]=true;if(e.key===' ')hits.find(h=>h[0]===570)?.[4]()}
+ onkeyup=e=>{keys[e.key]=false;lock=time}
+ onblur=()=>{keys={};stick=-1;jx=jy=0}
+}
+Promise.all([village.decode(),cast.decode(),bg.decode(),document.fonts.load('700 16px "Pixelify Sans"')]).then(()=>{
+ new Phaser.Game({type:Phaser.CANVAS,width:640,height:360,pixelArt:true,scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},audio:{noAudio:true},scene:{
+ create(){this.textures.addCanvas('frame',C);this.add.image(0,0,'frame').setOrigin(0);input(this.game.canvas)},
+ update(_,ms){render(Math.min(ms/1000,.05))}
+ }})
+})
