@@ -628,8 +628,22 @@ function render(dt){
  if(mode==='final'){
  if(t>2){label('Feliz Natal, Roberto!',320,87,30,gold,6);button('Abrir carta',320,319,150,()=>go('letter'))}
  }else if(mode==='letter'){
- panel(32,6,560,190)
- ;['Roberto,','Se eu pudesse escolher qualquer mundo para viver,','escolheria sempre aquele em que estamos juntos.','Porque, onde quer que eu esteja,','nós dois sempre seremos o suficiente.','Que a gente continue construindo nossa história, desbloqueando','novas aventuras e comemorando muitos Natais juntos.','Amo você!   ♥   Thalita'].forEach((l,i)=>label(l,320,24+i*22,i===0||i===7?17:15,i===0||i===7?gold:white,0,536))
+ panel(32,4,560,194)
+ const lines=[
+   'Meu amor,',
+   'Se a vida fosse um jogo, eu escolheria você em todas as partidas.',
+   'Amo quem você é e amo ainda mais quem somos juntos.',
+   'Não sei o que o futuro guarda para nós, mas espero',
+   'que nunca nos falte essa cumplicidade que temos hoje.',
+   'E de uma coisa eu tenho certeza: onde quer que eu esteja,',
+   'nós sempre seremos o suficiente.',
+   'Feliz Natal, meu amor!',
+   'Te amo, sua gatita. ♥'
+ ]
+ lines.forEach((line,i)=>{
+   const accent=i===0||i===lines.length-1
+   label(line,320,[20,42,64,86,103,125,142,164,184][i],accent?17:15,accent?gold:white,0,536)
+ })
  button('Última missão',320,319,174,()=>go('gift'))
  }else{
  panel(98,20,444,143);label('Missão especial',320,49,23,gold);label('Saia do jogo e vamos abrir nossos presentes',320,81,16);label('embaixo da nossa árvore de Natal.',320,103,16);label('Feliz Natal!',320,134,21,gold)
