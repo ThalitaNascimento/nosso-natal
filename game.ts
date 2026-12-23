@@ -1,8 +1,7 @@
 import {watchUpdates,version,statusText} from './updates'
 import {walkFrame} from './walk'
 import Phaser from 'phaser'
-import '@fontsource/pixelify-sans/latin-700.css'
-import '@fontsource/pixelify-sans/latin-500.css'
+import './fonts/text.css'
 const C=document.createElement('canvas'),g=C.getContext('2d')!
 C.width=640;C.height=360;g.imageSmoothingEnabled=false
 const navy='#182044',gold='#ffda78',white='#fff6df',red='#be3552',sin=Math.sin,D=Math.hypot
@@ -17,7 +16,7 @@ function circle(x,y,r,c){for(let i=-r;i<r;i+=2){let w=Math.round(Math.sqrt(r*r-i
 function panel(x,y,w,h,c=navy){rect(x+3,y,w-6,h+3,'#101431');rect(x,y+3,w,h-3,'#101431');rect(x+2,y+3,w-4,h-6,'#fde3ae');rect(x+4,y+5,w-8,h-10,c)}
 function label(t,x,y,z=14,c=white,edge=0,maxWidth=620){
  g.letterSpacing=z<=19?'0.85px':'0.4px'
- g.font=(z<=16&&!edge?'500 ':'700 ')+z+'px "Pixelify Sans",sans-serif';g.textAlign='center';g.textBaseline='middle'
+ g.font=(z<=16&&!edge?'500 ':'700 ')+z+'px "Natal Pixel",sans-serif';g.textAlign='center';g.textBaseline='middle'
  if(edge){g.lineJoin='round';g.strokeStyle=navy;g.lineWidth=edge;g.strokeText(t,x,y+2);g.strokeText(t,x,y)}
  g.fillStyle=c;g.fillText(t,x,y,maxWidth)
 }
@@ -633,7 +632,7 @@ function checkpoint(){
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='map')save()})
 const refreshGame=watchUpdates(checkpoint)
-Promise.all([cabin.decode(),village.decode(),cast.decode(),bg.decode(),document.fonts.load('500 16px "Pixelify Sans"'),document.fonts.load('700 16px "Pixelify Sans"')]).then(()=>{
+Promise.all([cabin.decode(),village.decode(),cast.decode(),bg.decode(),document.fonts.load('500 16px "Natal Pixel"'),document.fonts.load('700 16px "Natal Pixel"')]).then(()=>{
  new Phaser.Game({type:Phaser.CANVAS,width:640,height:360,pixelArt:true,scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},audio:{noAudio:true},scene:{
  create(){this.textures.addCanvas('frame',C);this.add.image(0,0,'frame').setOrigin(0);input(this.game.canvas)},
  update(_,ms){render(Math.min(ms/1000,.05))}
