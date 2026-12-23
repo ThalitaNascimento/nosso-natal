@@ -4,7 +4,7 @@ import Phaser from 'phaser'
 import './fonts/text.css'
 const C=document.createElement('canvas')
 let g=C.getContext('2d')!
-C.width=640;C.height=360;g.imageSmoothingEnabled=false
+C.width=768;C.height=360;g.imageSmoothingEnabled=false
 const navy='#182044',gold='#ffda78',white='#fff6df',red='#be3552',sin=Math.sin,D=Math.hypot
 let time=0, mode='home',entered=0,hits:any[]=[],drag=-1,mx=0,my=0
 type Pause={mode:string,px:number,py:number,count:number,dir:number,elapsed:number}
@@ -118,7 +118,7 @@ function forest(){
 function thought(){
  const t=time-entered
  if(t<3||t>7.5)return
- const text=['Saí sem café e já tô procurando cachorro…','Snow, cadê seu cúmplice?','Dois cachorros e nenhuma pausa. Ai, ai…','Tomara que a gatita tenha comprado algo bom!'][s.done.filter(Boolean).length]
+ const text=['Saí sem café e já tô procurando cachorro…','Snow, cadê seu cúmplice?','Dois cachorros e nenhuma pausa. Ai, ai…','Será que a gatita já tá voltando?'][s.done.filter(Boolean).length]
  g.save();g.globalAlpha=clamp(Math.min(t-3,7.5-t)*3)
  panel(118,52,404,33);label(text,320,68,14,white,0,383)
  circle(279,91,4,navy);circle(271,100,3,navy);g.restore()
@@ -168,7 +168,7 @@ function portrait(){
  panel(185,27,270,264,'#fff0d2')
  g.save();g.translate(200,40);vineyard();g.restore()
  label('Nós dois na vinícola ♥',320,270,16,'#882638')
- button('Voltar',320,320,135,()=>viewing=false)
+ action('Voltar',230,()=>viewing=false)
 }
 let viewing=false
 let card:HTMLCanvasElement|undefined
@@ -251,13 +251,13 @@ function album(){
    rect(0,0,640,360,'#111631aa')
    g.save();g.translate(310,150+80*(1-clamp(t*2))**2);g.rotate(-.035)
    g.drawImage(picture(),-216,-132,432,264);g.restore()
-   button('Salvar foto',223,322,158,saveCard,navy)
-   button('Créditos',413,322,158,()=>go('credits'))
+   action('Salvar foto',280,saveCard,navy)
+   action('Créditos',330,()=>go('credits'))
  }else{
    panel(94,24,440,252)
    label('Um Natal Só Nosso',314,61,26,gold)
    ;['Protagonista — Roberto','Direção — Thalita','Supervisão — Snow e Joca','Produzido com amor pela sua gatita. ♥','Dezembro de 2026'].forEach((l,i)=>label(l,314,104+i*34,17,i===3?gold:white))
-   button('Última missão',320,318,182,()=>go('gift'))
+   action('Última missão',330,()=>go('gift'))
  }
 }
 
@@ -395,7 +395,7 @@ function finish(i){
  s.done[i]=true
  if(i===1)s.stage=2
  tone(19)
- go(['seed','jocaBreak','summit'][i])
+ go(['snowShake','jocaBreak','summit'][i])
 }
 function jocaBreak(){
  const t=time-entered
@@ -406,11 +406,11 @@ function jocaBreak(){
  const x=startX+(endX-startX)*run,y=startY+(endY-startY)*run
  const zoom=1.45+.45*run
  g.save()
- g.translate(320,184);g.scale(zoom,zoom)
- g.translate(-((s.x+bx)/2+(x-s.x)*.24),-(s.y+by)/2)
+ g.translate(320,205);g.scale(zoom,zoom)
+ g.translate(-Math.min(1000-320/zoom,(s.x+bx)/2+(x-s.x)*.24),-Math.max(205/zoom,(s.y+by)/2))
  g.drawImage(village,0,0,1000,600)
  forest();daylight()
- actor(0,s.x,s.y,2,false)
+ actor(0,s.x,s.y,2,false);frost(s.x,s.y,2)
  actor(2,s.x+32,s.y+12,2,false)
  if(run<1)actor(3,x,y,facing(endX-startX,endY-startY),true)
  else{
@@ -428,16 +428,17 @@ function jocaBreak(){
    }
  }
  g.restore()
- if(t>=2.95)go('box')
+ if(t>1.6){
+   panel(96,6,448,56)
+   label('Roberto',320,21,16,gold)
+   label('Ah, claro… o senhor pode fazer uma pausa, né?',320,45,16,white,0,425)
+ }
+ if(t>=4.45)go('box')
 }
 function skipChallenge(){
  const challenge=['maze','ice','hill'].indexOf(mode)
  if(challenge<0&&mode!=='tree')return
- g.save();g.globalAlpha=.86
- rect(525,55,58,26,navy)
- label('Pular',554,68,14)
- g.restore()
- hits.push([554,68,66,38,()=>{
+ action('Pular',180,()=>{
    if(challenge>=0)return finish(challenge)
    if(s.growth<3){
      s.growth=3;count=0;entered=time;save()
@@ -450,7 +451,7 @@ function skipChallenge(){
    }
    while(s.decor.length<6)s.decor.push(defaults[s.decor.length])
    finishTree()
- }])
+ },navy)
 }
 function finishTree(){
  if(s.decor.length===6)s.decor.push([])
@@ -521,7 +522,7 @@ function world(dx,dy,dt){
      dog(i,x,y,d,moving,1,X,Y)
    }
  }
- actor(0,s.x,s.y,dir,moving);g.restore()
+ actor(0,s.x,s.y,dir,moving);frost(s.x,s.y,dir);g.restore()
  thought()
  let ready=s.done.every(Boolean)
  spots.forEach(([x,y,n],i)=>{if(i!==3||!ready)return
@@ -530,8 +531,11 @@ function world(dx,dy,dt){
  panel(9,7,278,36);label(ready?'Volte à árvore para plantar':!s.done[0]?'Encontre Snow • Toque A':!s.done[1]?'Encontre Joca • Toque A':'Encontre a estrela • Toque A',148,25,15,white,0,264)
  controls()
  let use=()=>{if(near>=0&&s.done.slice(0,near).every(Boolean))go(['maze','ice','hill','tree'][near])}
- circle(570,282,33,navy);circle(570,282,29,near>=0?red:'#56618b');label('A',570,282,25);hits.push([570,282,75,75,use])
- if(near>=0)label(!s.done.slice(0,near).every(Boolean)?'Siga a missão':spots[near][2],551,231,14,white,4)
+ actions.push(()=>{
+   circle(railX,301,36,gold);circle(railX,301,34,navy);circle(railX,301,30,near>=0?red:'#56618b')
+   label('A',railX,301,25);hits.push([railX,301,78,78,use])
+ if(near>=0)label(!s.done.slice(0,near).every(Boolean)?'Siga a missão':spots[near][2],railX,244,14,white,4,110)
+ })
 }
 const maze=['.#.............#...', '.#.###.#######.###.', '.#...#...#...#...#.', '.###.###.#.#.###.#.', '.#.....#.#.#.....#.', '.#######.###.#.#.#.', '...#.....#...#.#.#.', '##.#.#####...###.#.', '.#...#.....#.#...#.', '.#####.###.#.#.###.', '...#.......#.#.#...', '.###.#####.###.###.', '.........#.........']
 const lake=['.#.####....', '..#.#.##...', '#...##....#', '#..........', '...####....', '..#....#...', '##.....#.##', '..#.#......', '#...#..##..']
@@ -595,6 +599,7 @@ function puzzles(dx,dy,dt){
  }
  if(count===3)star(320,62,15)
  actor(0,px,py,dx||dy?facing(dx,dy):4,px!==prevX||py!==prevY)
+ frost(px,py,dx||dy?facing(dx,dy):4)
  if(count===3&&D(px-320,py-62)<23)finish(2)
  }else{
  let n=ice?31:21,x0=320-n*(grid[0].length-1)/2,y0=ice?65:62
@@ -653,14 +658,14 @@ function puzzles(dx,dy,dt){
  }else if(px===endX&&py===endY&&count===7)finish(0)
  }
  if(ice){
-   button('Reiniciar',573,223,104,()=>retryIce())
+   action('Reiniciar',280,()=>retryIce())
    if(time<errorUntil&&iceError)label(iceError,320,188,20,white,5)
  }
  }
  controls();panel(99,5,442,36)
  const total=[1,2,4].filter(bit=>count&bit).length
  label(hill?(count===3?'Pegue a estrela!':'Desvie das bolas e pegue os sinos • '+total+'/2'):ice?['1/3  Deslize a bola até a chave do Joca','2/3  Pare em 1, 2, 3 e ★ • evite as rachaduras','3/3  Salve Joca • '+(18-count)+' jogadas • '+Math.ceil(45-time+entered)+'s'][s.stage]:count===7?'Encontre Snow!':'Pegue os sinos e encontre Snow • '+total+'/3',320,23,15,white,0,428)
- button('Voltar',48,23,82,()=>go('map'))
+ action('Voltar',230,()=>go('map'))
 }
 function ornament(i,x,y){
  if(i===4)return star(x,y,19)
@@ -674,13 +679,13 @@ function tree(){
  let message=['Plante a semente do Snow','Regue o broto','Repita a sequência de cores','Arraste os enfeites do Joca para a árvore'][s.growth]
  if(n>=6)message=n===6?'Ligue o pisca-pisca':'Arraste a estrela até o topo'
  panel(95,4,450,36);label(message,320,22,16)
- if(s.growth<2)button(s.growth?'Regar':'Plantar',313,326,135,()=>{s.growth++;entered=time;save()})
+ if(s.growth<2)action(s.growth?'Regar':'Plantar',330,()=>{s.growth++;entered=time;save()})
  else if(s.growth===2){
  const preview=time-entered<3
  label(preview?'Memorize as seis cores':'Toque nas cores de memória',320,125,16,white,4)
  seq.forEach((i,j)=>{if(preview||j<count)ornament(i,212+j*40,84);else circle(212+j*40,84,10,navy)
  if(j<count)rect(201+j*40,102,22,4,gold)})
- button('Rever',494,185,97,()=>{count=0;entered=time})
+ action('Rever',280,()=>{count=0;entered=time})
  for(let i=0;i<4;i++){let y=98+i*60;circle(105,y,25,navy);ornament(i,105,y);hits.push([105,y,68,58,()=>{
  if(preview)return
  count=seq[count]===i?count+1:0;if(!count)entered=time;tone(count?i*3:-12)
@@ -691,7 +696,7 @@ function tree(){
  if(n<6){
  for(let i=0;i<4;i++){let y=98+i*60;circle(105,y,25,navy);ornament(i,105,y);hits.push([105,y,68,58,()=>drag=i])}
  label(n+'/6',105,55,17,gold,4)
- }else if(n===6)button('Acender',105,181,134,()=>{s.decor.push([]);save()})
+ }else if(n===6)action('Acender',330,()=>{s.decor.push([]);save()})
  else{
  for(let i=0;i<30;i++){let y=102+i*5;circle(313+sin(i*.63)*i*2,y,3,i%2?white:gold)}
  circle(313,67,17,'#fffbb055');circle(105,181,30,navy);star(105,181,22);hits.push([105,181,74,74,()=>drag=4])
@@ -733,7 +738,7 @@ function morning(dx,dy,dt){
    envelope(305+16*pick,170+39*pick)
    g.globalAlpha=1-clamp((t-.35)/2.4)
    rect(0,0,640,360,'#060617');g.globalAlpha=1
-   if(t>1)button('Pular',62,26,91,()=>go('note'),navy)
+   if(t>1)action('Pular',180,()=>go('note'),navy)
    if(t>=6.35){tone(16);go('note')}
  }else if(mode==='note'){
    actor(0,305,249,4,false,1.38)
@@ -749,7 +754,7 @@ function morning(dx,dy,dt){
      'Prometo trazer algo gostoso para você!'].forEach((line,j)=>
        label(line,305,91+j*21+Math.floor((j+2)/3)*6,15,navy,0,438))
    label('Te amo, gatita.',305,261,17,'#a02c42')
-   button('Guardar bilhete',305,300,184,()=>go('surprise'))
+   action('Guardar bilhete',330,()=>go('surprise'))
  }else if(mode==='surprise'){
    const jump=sin(Math.PI*clamp(t/.44))
    const x=305+Math.round(3*sin(t*49)*(1-clamp(t/.75)))
@@ -762,7 +767,7 @@ function morning(dx,dy,dt){
      label('Roberto',305,37,18,gold)
      label('Não vai dar tempo nem pra uma pausa',305,65,17)
      label('pro cigarro… Ai, ai, ai!',305,90,17)
-     button('Continuar',305,304,160,()=>go('door'))
+     action('Continuar',330,()=>go('door'))
    }
  }else{
    const leave=()=>{s.outside=true;s.x=355;s.y=460;dir=0;go('map')}
@@ -778,7 +783,7 @@ function morning(dx,dy,dt){
    if(dx||dy)dir=facing(dx,dy)
    actor(0,px,py,dir,px!==prevX||py!==prevY,1.38)
    panel(114,12,368,36);label('Toque na porta ou caminhe até ela',298,30,16)
-   button('Sair',523,116+sin(t*3)*3,79,()=>count=1)
+   action('Sair',330,()=>count=1)
    hits.push([523,115,112,154,()=>count=1])
    controls();portrait()
  }
@@ -797,7 +802,7 @@ function dialogue(){
  label(name,327,51,19,gold)
  label(line.slice(0,Math.floor(t*42)),327,82,15,white,0,385)
  label(detail.slice(0,Math.max(0,Math.floor((t-1)*42))),327,111,15,white,0,385)
- button('Continuar',320,320,153,()=>go(mode==='welcome'?'final':'map'))
+ action('Continuar',330,()=>go(mode==='welcome'?'final':'map'))
 }
 function groceries(x:number,y:number,front:boolean){
  const shade=front?'#843128':'#124034'
@@ -826,7 +831,7 @@ function shopping(){
    dog(i,179+i*60+a*(x-207-i*4),298,6,a>0&&a<1,1.4)
  }
  if(f===1)dialogue()
- else button('Pular',65,26,88,()=>{entered=time-3},navy)
+ else action('Pular',180,()=>{entered=time-3},navy)
 }
 function chimney(){
  // Replace the painted plume with adjacent snow, leaving the chimney rim intact.
@@ -901,20 +906,69 @@ function group(t=1){
  actor(0,296,271,0,false,1.8);actor(1,343+(1-t)*56-(mode==="home"?0:12*t),271,t<1?2:0,t<1,1.8)
  dog(0,229,279,0,false,1.72);dog(1,404,279,0,false,1.65)
 }
+const railX=704
+let actions:(()=>void)[]=[]
+function action(text:string,y:number,fn:()=>void,color=red){
+ actions.push(()=>{
+   const lines=text.length>12?text.split(' '):[text]
+   panel(649,y-20,110,40,color)
+   lines.forEach((line,i)=>label(line,railX,y+(i-(lines.length-1)/2)*15,15,white,0,102))
+   hits.push([railX,y,110,42,fn])
+ })
+}
+function rail(){
+ rect(640,0,128,360,'#10152f')
+ rect(640,0,3,360,'#b06e46');rect(643,0,1,360,gold)
+ for(let j=0;j<6;j++)rect(651,54+50*j,106,1,'#242e50')
+ for(const draw of actions)draw()
+}
+function frost(x,y,d,size=1){
+ const p=(time%2.35)/1.24
+ if(p>=1)return
+ const side=d>4?1:-1
+ g.save()
+ g.globalAlpha=.61*sin(p*Math.PI)
+ for(let i=0;i<4;i++){
+   const u=x+side*size*((d===4?15:d?10:2)+17*p+i*2)
+   const v=y-size*(26+10*p+i+sin(i*4+p*6)*1.8)
+   circle(Math.round(u),Math.round(v),Math.max(2,Math.round((2+4*p)*size)),'#fffaff')
+ }
+ g.restore()
+}
+function snowShake(){
+ const t=time-entered
+ const k=clamp((t-.18)/1.2),strength=sin(k*Math.PI)
+ actor(0,338,270,2,false,1.78)
+ g.save();g.translate(242+sin(t*40)*5*strength,276)
+ g.rotate(sin(t*35)*.15*strength)
+ actor(2,0,0,0,false,2.25)
+ g.restore()
+ for(let j=0;j<48;j++){
+   const p=(t-.22-(j%9)*.085)/.95
+   if(p<=0||p>=1)continue
+   g.save();g.globalAlpha=1-p*p
+   const x=242+(j%2?1:-1)*(13+(j%7*13+35)*p)
+   const y=246-j%5*6-(70+j%6*18)*p+152*p*p
+   rect(x,y,3+j%3,3+j%3,white);g.restore()
+ }
+ if(t>1.95)go('seed')
+}
+
 function render(dt){
+ actions=[]
  if(screenHelp)dt=0
  hits=[];time+=dt;ambience()
  if(bg.naturalWidth)g.drawImage(bg,0,0,640,360)
  let dx=jx+(keys['ArrowRight']?1:0)-(keys['ArrowLeft']?1:0),dy=jy+(keys['ArrowDown']?1:0)-(keys['ArrowUp']?1:0),r=Math.max(1,D(dx,dy))
  dx/=r;dy/=r
  if(mode==='home'){
- button('Atualizar',76,25,108,refreshGame,navy)
+ action('Atualizar',180,refreshGame,navy)
  label(version?'v1.'+version:'dev',76,56,13,white,3)
  label('Um Natal',320,62,55,white,7);label('Só Nosso',320,117,61,gold,7)
  star(177,96,8);star(463,96,8);group()
  if(s.outside||s.paused||s.end||s.growth||s.done.some(Boolean))
-   button('Reiniciar tudo',510,315,166,()=>resetPrompt=true,navy)
- button(s.paused?'Continuar':s.end?'Rever final':s.outside||s.growth||s.done.some(Boolean)?'Continuar':'Começar',320,315,170,continueGame)
+   action('Reiniciar tudo',230,()=>resetPrompt=true,navy)
+ action(s.paused?'Continuar':s.end?'Rever final':s.outside||s.growth||s.done.some(Boolean)?'Continuar':'Começar',330,continueGame)
  }else if(['wake','note','surprise','door'].includes(mode))morning(dx,dy,dt)
  else if(['camera','photo','credits'].includes(mode))album()
  else if(mode==='lights')lightVillage()
@@ -926,6 +980,7 @@ function render(dt){
    if(mode==='summit')star(320,176,12)
    dialogue()
  }
+ else if(mode==='snowShake')snowShake()
  else if(mode==='jocaBreak')jocaBreak()
  else if(mode==='map')world(dx,dy,dt)
  else if(['maze','ice','hill'].includes(mode))puzzles(dx,dy,dt)
@@ -934,7 +989,7 @@ function render(dt){
  let t=time-entered
  group(mode==='final'?Math.min(1,t/2):1)
  if(mode==='final'){
- if(t>2){label('Feliz Natal, Roberto!',320,87,30,gold,6);button('Abrir carta',320,319,150,()=>go('letter'))}
+ if(t>2){label('Feliz Natal, Roberto!',320,87,30,gold,6);action('Abrir carta',330,()=>go('letter'))}
  }else if(mode==='letter'){
  panel(32,4,560,194)
  const lines=[
@@ -952,30 +1007,36 @@ function render(dt){
    const accent=i===0||i===lines.length-1
    label(line,320,[20,42,64,86,103,125,142,164,184][i],accent?17:15,accent?gold:white,0,536)
  })
- button('Tirar foto',320,319,174,()=>go('camera'))
+ action('Tirar foto',330,()=>go('camera'))
  }else{
  panel(98,20,444,143);label('Missão especial',320,49,23,gold);label('Saia do jogo e vamos abrir nossos presentes',320,81,16);label('embaixo da nossa árvore de Natal.',320,103,16);label('Feliz Natal!',320,134,21,gold)
- button('Salvar foto',234,320,148,saveCard)
- button('Jogar de novo',403,320,160,()=>resetGame('home'),navy)
+ action('Salvar foto',280,saveCard)
+ action('Jogar de novo',330,()=>resetGame('home'),navy)
  }}
  if(!['wake','note','surprise','door','photo','credits','letter'].includes(mode))snow()
- if(mode==='wake'&&time-entered<1)return
+ if(mode==='wake'&&time-entered<1){rail();return}
  skipChallenge()
- const row=mode==='letter'?205:24
- button(sound?'♫':'×',568,row,43,()=>{sound=!sound;if(!sound)stopEffects()},navy)
  if(statusText())label(statusText(),320,159,15,gold,4)
- if(mode!=='home')homeButton(row+44)
- screenControl(row)
+ if(!resetPrompt&&!screenHelp){
+   actions.push(()=>{
+     button(sound?'♫':'×',railX,30,72,()=>{sound=!sound;if(!sound)stopEffects()},navy)
+     if(mode!=='home')homeButton(130)
+     screenControl(80)
+   })
+ }
+ if(screenHelp){actions=[];screenControl(80)}
  if(resetPrompt){
    rect(0,0,640,360,'#101632cc')
    panel(96,91,448,178)
    label('Reiniciar tudo?',320,124,23,gold)
    label('As missões e a decoração da árvore serão apagadas.',320,161,14)
    label('Você voltará ao início da aventura.',320,183,14)
-   hits=[[320,180,640,360,()=>{}]]
-   button('Cancelar',232,227,148,()=>resetPrompt=false,navy)
-   button('Reiniciar',408,227,148,()=>resetGame('map'))
+   hits=[[384,180,768,360,()=>{}]]
+   actions=[]
+   action('Cancelar',230,()=>resetPrompt=false,navy)
+   action('Reiniciar',280,()=>resetGame('map'))
  }
+ rail()
 }
 const page=document as Document & {webkitFullscreenElement?:Element,webkitExitFullscreen?:()=>void}
 const root=document.documentElement as HTMLElement & {webkitRequestFullscreen?:()=>void}
@@ -994,15 +1055,15 @@ async function toggleScreen(){
  }catch{screenHelp=true}
 }
 function homeButton(y:number){
- button('',614,y,43,()=>{
+ button('',railX,y,72,()=>{
    s.paused={mode,px,py,count,dir,elapsed:time-entered}
    keys={}
    go('home')
  },navy)
- rect(605,y,18,10,white)
- rect(619,y-8,3,7,red)
- for(let k=0;k<6;k++)rect(613-2*k,y-10+2*k,2+4*k,2,gold)
- rect(611,y+3,6,7,navy)
+ rect(railX-9,y,18,10,white)
+ rect(railX+5,y-8,3,7,red)
+ for(let k=0;k<6;k++)rect(railX-1-2*k,y-10+2*k,2+4*k,2,gold)
+ rect(railX-3,y+3,6,7,navy)
 }
 let resetPrompt=false
 function resetGame(destination:'home'|'map'){
@@ -1023,26 +1084,28 @@ function continueGame(){
 }
 function screenControl(y:number){
  const inward=full()||installed()
- button('',614,y,43,toggleScreen,navy)
+ if(!screenHelp){
+ button('',railX,y,72,toggleScreen,navy)
  for(const a of [-1,1])for(const b of [-1,1]){
-   const x=614+a*(inward?3:10),v=y+b*(inward?3:10)
+   const x=railX+a*(inward?3:10),v=y+b*(inward?3:10)
    const dx=a*(inward?1:-1),dy=b*(inward?1:-1)
    for(let k=0;k<7;k++){rect(x+dx*k-1,v-1,3,3,white);rect(x-1,v+dy*k-1,3,3,white)}
  }
- if(!screenHelp)return
+ return
+ }
  rect(0,0,640,360,'#101632bb')
  panel(74,87,492,184)
  label(installed()?'Modo aplicativo':'Tela cheia indisponível neste navegador',320,119,19,gold)
  label(installed()?'Para sair, volte à tela de início do celular.':'No iPhone, abra o jogo no Safari e toque em Compartilhar.',320,158,14)
  label(installed()?'Para jogar com as barras, abra o link no navegador.':'Escolha “Adicionar à Tela de Início” e abra pelo ícone.',320,183,14)
- hits=[[320,180,640,360,()=>{}]]
- button('Entendi',320,232,125,()=>screenHelp=false)
+ hits=[[384,180,768,360,()=>{}]]
+ action('Entendi',330,()=>screenHelp=false)
 }
 for(const event of ['fullscreenchange','webkitfullscreenchange']){
  document.addEventListener(event,()=>requestAnimationFrame(()=>window.dispatchEvent(new Event('resize'))))
 }
 document.addEventListener('webkitfullscreenerror',()=>screenHelp=true)
-function point(e){let b=e.target.getBoundingClientRect();return [(e.clientX-b.left)*640/b.width,(e.clientY-b.top)*360/b.height]}
+function point(e){let b=e.target.getBoundingClientRect();return [(e.clientX-b.left)*C.width/b.width,(e.clientY-b.top)*360/b.height]}
 function input(canvas){
  canvas.onpointerdown=e=>{
  if(!a){a=new AudioContext();loadEffects()}a.resume();canvas.setPointerCapture(e.pointerId)
@@ -1058,7 +1121,7 @@ function input(canvas){
  else if(drag<4&&y>98&&y<252&&Math.abs(x-313)<(y-60)*.42){s.decor.push([drag,x,y]);tone(15);save()}
  drag=-1}
  }
- onkeydown=e=>{keys[e.key]=true;if(e.key===' ')hits.find(h=>h[0]===570)?.[4]()}
+ onkeydown=e=>{keys[e.key]=true;if(e.key===' ')hits.find(h=>h[0]===railX&&h[1]===301)?.[4]()}
  onkeyup=e=>{keys[e.key]=false;lock=time}
  onblur=()=>{keys={};stick=-1;jx=jy=0}
 }
@@ -1084,7 +1147,7 @@ function checkpoint(){
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='map')save()})
 const refreshGame=watchUpdates(checkpoint)
 Promise.all([cabin.decode(),village.decode(),cast.decode(),bg.decode(),document.fonts.load('500 16px "Natal Pixel"'),document.fonts.load('700 16px "Natal Pixel"')]).then(()=>{
- new Phaser.Game({type:Phaser.CANVAS,width:640,height:360,pixelArt:true,scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},audio:{noAudio:true},scene:{
+ new Phaser.Game({type:Phaser.CANVAS,width:768,height:360,pixelArt:true,scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},audio:{noAudio:true},scene:{
  create(){this.textures.addCanvas('frame',C);this.add.image(0,0,'frame').setOrigin(0);input(this.game.canvas)},
  update(_,ms){render(Math.min(ms/1000,.05))}
  }})
