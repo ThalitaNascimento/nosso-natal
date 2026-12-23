@@ -89,7 +89,95 @@ function snow(){for(let i=1;i<105;i++)rect((i*137+sin(time+i)*8)%640,(i*97+time*
 let mazeX=0,mazeY=0,mazeStart=-1
 let stick=-1,ox=0,oy=0,jx=0,jy=0,keys={},dir=0,px=0,py=0,count=0,lock=0,trail:any[]=[]
 const spots=[[158,150,'Snow'],[849,172,'Joca'],[500,85,'Estrela'],[500,476,'Árvore']]
+const affection=[-10,-10]
+function dog(i,x,y,d=0,walk=false,size=1,X=0,Y=0){
+ const age=time-affection[i],happy=age<1.65
+ const side=i?-1:1
+ if(happy){
+   const sway=sin(age*26)
+   for(let j=0;j<6;j++){
+     const u=x+side*(8+j*(1.7+sway*.85))*size,v=y-(6+j*(2-sway*.8))*size
+     circle(u,v,4*size,i?'#291d23':'#92522e')
+     circle(u,v,3*size,i?'#57434a':'#ffe5ad')
+   }
+ }
+ actor(i+2,x,y-(happy?Math.abs(sin(age*10))*3:0),happy?0:d,!happy&&walk,size)
+ hits.push([x+X,y+Y-13*size,40*size,42*size,()=>{affection[i]=time}])
+ if(happy)for(let k=0;k<3;k++){
+   const f=(age-k*.24)/1.15
+   if(f<0||f>1)continue
+   g.save();g.globalAlpha=clamp((1-f)*4)
+   label('♥',x+(k-1)*12+sin(f*6)*4,y-32*size-f*27,15,k===1?'#ff9aaa':'#ff4466',3)
+   g.restore()
+ }
+}
+const prints:{x:number,y:number,id:number,t:number,d:number,offset:number}[]=[]
+const steps=[0,0,0]
+function track(id,x,y,d){
+ const last=prints.findLast(p=>p.id===id)
+ if(last&&D(last.x-x,last.y-y)<(id?12:16))return
+ const angle=d*Math.PI/4,offset=(steps[id]++%2?1:-1)*(id?3:4)+(id===1?8:id===2?-8:0)
+ prints.push({id,x,y,d:angle,offset,t:time})
+}
+const lamps=[[432,498],[554,498],[212,462],[774,462],[136,274],[860,274],[320,171],[675,171]]
+function glow(x,y,r,strength=1){
+ const light=g.createRadialGradient(x,y,0,x,y,r)
+ light.addColorStop(0,'#fff6af');light.addColorStop(.32,'#ffad46aa');light.addColorStop(1,'#ff823000')
+ g.save();g.globalAlpha=clamp(strength);g.fillStyle=light;g.fillRect(x-r,y-r,r*2,r*2);g.restore()
+}
+function daylight(){
+ const stage=s.done.filter(Boolean).length
+ const progress=stage?stage-1+clamp((time-entered)/3):0
+ g.save()
+ g.globalAlpha=.12*(1-clamp(progress))
+ rect(0,0,1000,600,'#fff0a5')
+ g.globalAlpha=.31*Math.max(0,1-Math.abs(progress-2))
+ rect(0,0,1000,600,'#ff8261')
+ g.globalAlpha=.55*clamp((progress-1)/2)
+ rect(0,0,1000,600,'#101349')
+ g.restore()
+ while(prints.length&&time-prints[0].t>4)prints.shift()
+ g.save()
+ for(const p of prints){
+   g.globalAlpha=.45*(1-(time-p.t)/4)
+   g.save()
+   g.translate(Math.round(p.x),Math.round(p.y))
+   g.rotate(p.d+Math.PI)
+   rect(-p.offset-2,-2,4,p.id?3:6,'#48447a')
+   if(p.id)for(let j=-1;j<=1;j++)rect(-p.offset-1+j*2,-5+Math.abs(j),1,2,'#48447a')
+   g.restore()
+ }
+ g.restore()
+}
+function lightVillage(){
+ const t=time-entered
+ g.drawImage(village,0,0,640,360)
+ rect(0,0,640,360,'#10123bbb')
+ pine(320,285,65)
+ star(320,218,12)
+ glow(320,218,38+sin(t*6)*5)
+ s.decor.slice(0,6).forEach(([i,x,y])=>circle(320+(x-313)*.29,285+(y-285)*.29,2,[red,gold,'#5ecfff','#eb88d3'][i]))
+ for(let j=0;j<24;j++)if(t>j*.025)circle(320+sin(j*.86)*j*.7,228+j*1.7,1.6,j%2?gold:white)
+ const points=[...lamps,[313,390],[395,390],[353,338]]
+ points.forEach(([x,y],j)=>{
+   const f=clamp((t-.48-j*.15)*5)
+   if(!f)return
+   glow(x*.64,y*.6,34,f)
+   rect(x*.64-2,y*.6-3,5,6,'#fffac4')
+ })
+ for(let j=-8;j<=8;j++)if(t>2.12+.05*Math.abs(j)){
+   const x=226+j*4,y=203+Math.abs(j)*3
+   glow(x,y,8);circle(x,y,1.6,white)
+ }
+ if(t>2.6){
+   g.save();g.globalAlpha=clamp((t-2.6)/.9);g.drawImage(bg,0,0,640,360);g.restore()
+ }
+ if(t>=3.5)go('welcome')
+}
+
 function go(m){
+ prints.length=0
+ affection.fill(-10)
  stopEffects()
  if(m==='seed'||m==='box'){
    const rate=m==='seed'?.77:1.08
@@ -119,10 +207,12 @@ function world(dx,dy,dt){
  let X=Math.round(Phaser.Math.Clamp(320-s.x,-360,0)),Y=Math.round(Phaser.Math.Clamp(180-s.y,-240,0))
  g.save();g.translate(X,Y);g.drawImage(village,0,0,1000,600)
  chimney();pine(500,476,54)
+ daylight()
+ if(moving)track(0,s.x,s.y,dir)
  let near=-1
  spots.forEach(([x,y,name],i)=>{
  if(s.done[i])return
- if(i<2)actor(i+2,x,y);if(i===2)star(x,y,19)
+ if(i<2)dog(i,x,y,0,false,1,X,Y);if(i===2)star(x,y,19)
  if(i===3&&y+Y>=0&&y+Y<=360&&x+X>=0&&x+X<=640)label(name,x,Math.max(55-Y,y-49),15,gold,4)
  if(D(s.x-x,s.y-y)<61)near=i
  })
@@ -137,7 +227,10 @@ function world(dx,dy,dt){
      remaining=Math.max(0,remaining-len)
      if(!remaining)break
    }
-   actor(i+2,x+remaining/spacing*(i?32:-32),y+remaining/spacing*12,d,moving)
+   x+=remaining/spacing*(i?32:-32)
+   y+=remaining/spacing*12
+   if(moving&&!remaining)track(i+1,x,y,d)
+   dog(i,x,y,d,moving,1,X,Y)
  }
  actor(0,s.x,s.y,dir,moving);g.restore()
  let ready=s.done.every(Boolean)
@@ -427,7 +520,7 @@ function shopping(){
  }
  for(let i=0;i<2;i++){
    const a=clamp((t-.5-i*.3)/1.5)
-   actor(2+i,179+i*60+a*(x-207-i*4),298,6,a>0&&a<1,1.4)
+   dog(i,179+i*60+a*(x-207-i*4),298,6,a>0&&a<1,1.4)
  }
  if(f===1)dialogue()
  else button('Pular',65,26,88,()=>{entered=time-3},navy)
@@ -458,15 +551,27 @@ function chimney(){
 }
 
 function group(t=1){
- if(mode==='final'&&t<1){
-   actor(0,286+10*t,266+5*t,6,true,1.65+.15*t)
-   actor(1,387-56*t,266+5*t,2,true,1.65+.15*t)
-   actor(2,359-130*t,298-19*t,2,true,1.4+.32*t)
-   actor(3,415-11*t,298-19*t,4,true,1.4+.25*t)
+ if(mode==='final'){
+   const elapsed=time-entered,run=clamp(elapsed/.86),hug=clamp((elapsed-.86)/.25)
+   const x=286+36*run,y=387-35*run
+   actor(0,x,266,6,run<1,1.65)
+   actor(1,y,266,2,run<1,1.65)
+   if(hug){
+     for(let j=0;j<7*hug;j++){
+       const u=x+4+j*4,v=235-Math.round(4*sin(j*.46))
+       rect(u,v,7,9,'#321b27');rect(u,v+2,6,5,j>4?'#ffc18b':'#b82435')
+     }
+     label('♥',337,175+sin(elapsed*4)*3,22,'#ff4663',4)
+   }
+   const f=clamp(elapsed/1.5)
+   for(let i=0;i<2;i++){
+     const jump=Math.abs(sin(elapsed*7+i))*14*clamp((4-elapsed)/1.3)
+     dog(i,359+i*56+(i?8:-110)*f,298-15*f-jump,f<1?(i?6:2):0,f<1,1.4+.27*f)
+   }
    return
  }
  actor(0,296,271,0,false,1.8);actor(1,343+(1-t)*56-(mode==="home"?0:12*t),271,t<1?2:0,t<1,1.8)
- actor(2,229,279,0,false,1.72);actor(3,404,279,0,false,1.65)
+ dog(0,229,279,0,false,1.72);dog(1,404,279,0,false,1.65)
 }
 function render(dt){
  if(screenHelp)dt=0
@@ -483,11 +588,12 @@ function render(dt){
    button('Reiniciar tudo',510,315,166,()=>resetPrompt=true,navy)
  button(s.paused?'Continuar':s.end?'Rever final':s.outside||s.growth||s.done.some(Boolean)?'Continuar':'Começar',320,315,170,continueGame)
  }else if(['wake','note','surprise','door'].includes(mode))morning(dx,dy,dt)
+ else if(mode==='lights')lightVillage()
  else if(mode==='welcome')shopping()
  else if(mode in scenes){
    actor(0,320,271,0,false,1.8)
-   actor(2,250,279,0,false,1.72)
-   if(mode!=='seed')actor(3,390,279,0,false,1.65)
+   dog(0,250,279,0,false,1.72)
+   if(mode!=='seed')dog(1,390,279,0,false,1.65)
    if(mode==='summit')star(320,176,12)
    dialogue()
  }
@@ -498,7 +604,7 @@ function render(dt){
  let t=time-entered
  group(mode==='final'?Math.min(1,t/2):1)
  if(mode==='final'){
- if(t>2){label('♥',320,158+sin(time*3)*4,24,'#fa4965',4);label('Feliz Natal, Roberto!',320,87,30,gold,6);button('Abrir carta',320,319,150,()=>go('letter'))}
+ if(t>2){label('Feliz Natal, Roberto!',320,87,30,gold,6);button('Abrir carta',320,319,150,()=>go('letter'))}
  }else if(mode==='letter'){
  panel(32,6,560,190)
  ;['Roberto,','Se eu pudesse escolher qualquer mundo para viver,','escolheria sempre aquele em que estamos juntos.','Porque, onde quer que eu esteja,','nós dois sempre seremos o suficiente.','Que a gente continue construindo nossa história, desbloqueando','novas aventuras e comemorando muitos Natais juntos.','Amo você!   ♥   Thalita'].forEach((l,i)=>label(l,320,24+i*22,i===0||i===7?17:15,i===0||i===7?gold:white,0,536))
@@ -603,7 +709,7 @@ function input(canvas){
  canvas.onpointercancel=canvas.onpointerup=e=>{
  if(stick===e.pointerId){stick=-1;jx=jy=0;lock=time+.04}
  if(drag>=0){let [x,y]=point(e)
- if(drag===4&&D(x-313,y-67)<37){s.end=true;go('welcome')}
+ if(drag===4&&D(x-313,y-67)<37){s.end=true;go('lights')}
  else if(drag<4&&y>98&&y<252&&Math.abs(x-313)<(y-60)*.42){s.decor.push([drag,x,y]);tone(15);save()}
  drag=-1}
  }
