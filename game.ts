@@ -2,7 +2,8 @@ import {watchUpdates,version,statusText} from './updates'
 import {walkFrame} from './walk'
 import Phaser from 'phaser'
 import './fonts/text.css'
-const C=document.createElement('canvas'),g=C.getContext('2d')!
+const C=document.createElement('canvas')
+let g=C.getContext('2d')!
 C.width=640;C.height=360;g.imageSmoothingEnabled=false
 const navy='#182044',gold='#ffda78',white='#fff6df',red='#be3552',sin=Math.sin,D=Math.hypot
 let time=0, mode='home',entered=0,hits:any[]=[],drag=-1,mx=0,my=0
@@ -25,7 +26,7 @@ let sound=true,a:AudioContext,beat=0
 const effects=new Map<string,AudioBuffer>()
 const active=new Set<AudioBufferSourceNode>()
 function loadEffects(){
- for(const name of ['bark','snow','wood']){
+ for(const name of ['bark','snow','wood','fire','wind','bells']){
    fetch(name+'.wav').then(r=>r.arrayBuffer()).then(data=>a.decodeAudioData(data))
      .then(buffer=>effects.set(name,buffer)).catch(console.warn)
  }
@@ -62,12 +63,174 @@ setInterval(()=>{if(document.hidden)return
 let village=new Image();village.src='map.png?v='+version
 let cast=new Image(),bg=new Image()
 cast.src='cast.png?v='+version;bg.src='winter.png?v='+version
+let bedSound:AudioBufferSourceNode|undefined,zone='',nextBell=0
+function ambience(){
+ const indoors=['wake','note','surprise','door'].includes(mode)
+ const outdoors=['map','hill','maze','ice','tree','lights','welcome','final'].includes(mode)
+ const name=!sound||document.hidden?'':indoors?'fire':outdoors?'wind':''
+ if(zone!==name){
+   bedSound?.stop();bedSound=undefined;zone=''
+   const buffer=effects.get(name)
+   if(buffer){
+     zone=name
+     const source=a.createBufferSource(),gain=a.createGain()
+     source.buffer=buffer;source.loop=true
+     gain.gain.value=indoors?.12:mode==='hill'?.13:.075
+     source.playbackRate.value=mode==='ice'?.72:mode==='hill'?1.2:1
+     source.connect(gain).connect(a.destination);source.start()
+     bedSound=source
+   }
+ }
+ if(name==='wind'&&time>nextBell){
+   playEffect('bells',.1,mode==='ice'?1.2:1)
+   tone(24,1.35,.016);tone(36,.65,.006)
+   nextBell=time+13+Math.random()*8
+ }
+}
+document.addEventListener('visibilitychange',ambience)
+const bushes=[[267,456],[418,453],[596,468],[676,298],[328,221],[712,222],[190,281]]
+const shed=bushes.map(()=>-9)
+function forest(){
+ // A carving beside the western path.
+ const x=182,y=277
+ rect(x-14,y-33,28,44,'#432737')
+ rect(x-11,y-30,22,39,'#804334')
+ rect(x-7,y-30,4,39,'#99543b')
+ pine(x,y-8,85)
+ label('♥',x,y-4,14,'#ffb984',2)
+ if(D(x-s.x,y-s.y)<71)label('♥ T + R ♥',x,y-44,16,gold,3)
+ bushes.forEach(([u,v],i)=>{
+   if(D(s.x-u,s.y-v)<22&&time-shed[i]>5)shed[i]=time
+   const age=time-shed[i],shake=age<.45?Math.round(3*sin(age*33)):0
+   for(let j=-1;j<=1;j++){
+     const bx=u+j*10+shake,by=v+Math.abs(j)*4-7
+     circle(bx,by,11,'#23325b');circle(bx,by-2,9,'#29605e')
+     circle(bx-3,by-3,5,'#41877a');rect(bx+2,by,3,3,'#f65555')
+     g.save();g.globalAlpha=clamp((age-2)/2)
+     circle(bx,by-6,8,'#bfcfff');circle(bx,by-9,7,'#fffaff');g.restore()
+   }
+   if(age<.87)for(let j=0;j<18;j++){
+     const t=age*1.15
+     rect(u+sin(j*7)*(10+26*t),v-12-(12+j%6*5)*t+49*t*t,2+j%3,3,white)
+   }
+ })
+}
+function thought(){
+ const t=time-entered
+ if(t<3||t>7.5)return
+ const text=['Saí sem café e já tô procurando cachorro…','Snow, cadê seu cúmplice?','Dois cachorros e nenhuma pausa. Ai, ai…','Tomara que a gatita tenha comprado algo bom!'][s.done.filter(Boolean).length]
+ g.save();g.globalAlpha=clamp(Math.min(t-3,7.5-t)*3)
+ panel(118,52,404,33);label(text,320,68,14,white,0,383)
+ circle(279,91,4,navy);circle(271,100,3,navy);g.restore()
+}
+function still(i,x,y,w,h,sx,sy,sw,sh,d){
+ const breath=Math.round(.82*sin(time*2.5+i*1.6)),shift=i===1&&d===0?Math.round(.8*sin(time*2)):0
+ const split=Math.round(h*.51)
+ const top=y-h+breath
+ g.drawImage(cast,sx,sy,sw,sh*.51,x+shift,top,w,split)
+ g.drawImage(cast,sx,sy+sh*.51,sw,sh*.49,x,top+split,w,h-split-breath)
+ if(d===0&&i<2&&(time+i*1.4)%4.7<.14){
+   for(const side of [-1,1]){
+     const u=x+shift+w*(.5+side*.094),v=top+h*(i?.35:.34)
+     const r=Math.max(1,Math.round(w*.028))
+     rect(u-r,v-r,2*r,2*r,'#ffc38a');rect(u-r,v,2*r,1,'#422027')
+   }
+ }
+}
+function vineyard(){
+ // Original game sprites in a barrel-lined cellar.
+ rect(0,0,240,210,'#472431')
+ rect(81,12,78,170,'#dc9763')
+ rect(95,15,50,160,'#ffd990')
+ for(let j=0;j<6;j++){
+   rect(0,170+j*7,240,6,j%2?'#ba7750':'#fccc88')
+   for(let k=0;k<10;k++)rect(k*30+(j%2)*15,170+j*7,14,6,'#753b31')
+ }
+ for(const side of [-1,1])for(let row=0;row<3;row++)for(let n=2;n>=0;n--){
+   const x=120+side*(99-n*18),y=41+row*53+n*4,r=28-n*5
+   circle(x,y,r,'#241925');circle(x,y,r-3,'#975331');circle(x,y,r-6,'#562c24')
+   circle(x,y,r-8,'#b56c38')
+   for(let j=-1;j<=1;j++)rect(x+j*7,y-r+10,2,2*r-20,'#85472c')
+   rect(x-2,y,4,4,'#422532')
+ }
+ rect(118,0,4,13,'#201527');circle(120,18,9,gold);glow(120,22,38)
+ actor(0,140,195,0,false,2.95);actor(1,99,196,0,false,2.7)
+ label('♥',104,42,19,'#ef4354',3)
+}
+function portrait(){
+ g.save();g.translate(65,57);g.scale(.15,.15);vineyard();g.restore()
+ if(mode!=='door')return
+ star(102,59+sin(time*3)*2,6)
+ hits.push([83,74,58,56,()=>{viewing=true;count=0}])
+ if(!viewing)return
+ hits=[]
+ rect(0,0,640,360,'#15132ad9')
+ panel(185,27,270,264,'#fff0d2')
+ g.save();g.translate(200,40);vineyard();g.restore()
+ label('Nós dois na vinícola ♥',320,270,16,'#882638')
+ button('Voltar',320,320,135,()=>viewing=false)
+}
+let viewing=false
+let card:HTMLCanvasElement|undefined
+function family(){
+ actor(0,307,266,0,false,2);actor(1,348,266,0,false,2)
+ actor(2,247,276,0,false,1.85);actor(3,401,276,0,false,1.88)
+}
+function picture(){
+ if(card)return card
+ const paper=document.createElement('canvas')
+ paper.width=1344;paper.height=820
+ const screen=g
+ try{
+   g=paper.getContext('2d')!;g.imageSmoothingEnabled=false;g.scale(2,2)
+   rect(0,0,672,410,'#fffaec')
+   g.save();g.translate(16,16);g.beginPath();g.rect(0,0,640,328);g.clip()
+   g.drawImage(bg,0,0,640,360)
+   family()
+   label('♥',329,139,23,'#ff526f',4)
+   g.restore()
+   label('Um Natal Só Nosso',336,364,22,'#9b243b')
+   label('Thalita, Roberto, Snow e Joca  •  25.12.2026',336,390,15,navy)
+ }finally{g=screen}
+ card=paper
+ return card
+}
+function saveCard(){
+ const link=document.createElement('a')
+ link.download='Nosso-Natal-2026.png';link.href=picture().toDataURL()
+ link.click()
+}
+function album(){
+ const t=time-entered
+ if(mode==='camera'){
+   family()
+   if(t<3)label(3-Math.floor(t),320,90,51,white,6)
+   else{
+     if(!card){picture();tone(18,.08)}
+     rect(0,0,640,360,'rgba(255,255,255,'+clamp(1-(t-3)*2.2)+')')
+     if(t>3.5)go('photo')
+   }
+ }else if(mode==='photo'){
+   rect(0,0,640,360,'#111631aa')
+   g.save();g.translate(310,150+80*(1-clamp(t*2))**2);g.rotate(-.035)
+   g.drawImage(picture(),-216,-132,432,264);g.restore()
+   button('Salvar foto',223,322,158,saveCard,navy)
+   button('Créditos',413,322,158,()=>go('credits'))
+ }else{
+   panel(94,24,440,252)
+   label('Um Natal Só Nosso',314,61,26,gold)
+   ;['Protagonista — Roberto','Direção — Thalita','Supervisão — Snow e Joca','Produzido com amor pela sua gatita. ♥','Dezembro de 2026'].forEach((l,i)=>label(l,314,104+i*34,17,i===3?gold:white))
+   button('Última missão',320,318,182,()=>go('gift'))
+ }
+}
+
 function actor(i,x,y,d=0,walk=false,scale=1){
  let l=[106,310,520,730,925,1102,1300,1492,1720],u=[29,271,506,694,857],h=Math.round([49,46,32,25][i]*scale),w=Math.round(h*[.91,.94,1.13,1.37][i])
  x=Math.round(x);y=Math.round(y)
  rect(x-w*.24,y-3,Math.round(w*.48),5,'#34396855')
  const sx=l[d],sy=u[i],sw=l[d+1]-sx,sh=u[i+1]-sy
  const left=Math.round(x-w/2)
+ if(!walk&&mode!=="camera"&&mode!=="photo"&&mode!=="gift"&&mode!=="final"&&mode!=="wake"&&mode!=="door"){still(i,left,y,w,h,sx,sy,sw,sh,d);return}
  if(!walk){g.drawImage(cast,sx,sy,sw,sh,left,y-h,w,h);return}
  const k=Math.floor(time*[14,13,14,16][i])%8
  if(i===0&&mode!=='maze'&&!(mode==='wake'&&x<252)&&
@@ -89,6 +252,7 @@ function snow(){for(let i=1;i<105;i++)rect((i*137+sin(time+i)*8)%640,(i*97+time*
 let mazeX=0,mazeY=0,mazeStart=-1
 let stick=-1,ox=0,oy=0,jx=0,jy=0,keys={},dir=0,px=0,py=0,count=0,lock=0,trail:any[]=[]
 const spots=[[158,150,'Snow'],[849,172,'Joca'],[500,85,'Estrela'],[500,476,'Árvore']]
+let sniffSpot:{x:number,y:number}|null=null
 const affection=[-10,-10]
 function dog(i,x,y,d=0,walk=false,size=1,X=0,Y=0){
  const age=time-affection[i],happy=age<1.65
@@ -176,9 +340,14 @@ function lightVillage(){
 }
 
 function go(m){
+ viewing=false
+ sniffSpot=null
+ if(m==='camera')card=undefined
+
  prints.length=0
  affection.fill(-10)
  stopEffects()
+ if(m==='lights')playEffect('bells',.16,1)
  if(m==='seed'||m==='box'){
    const rate=m==='seed'?.77:1.08
    playEffect('bark',.28,rate)
@@ -206,7 +375,7 @@ function world(dx,dy,dt){
  }
  let X=Math.round(Phaser.Math.Clamp(320-s.x,-360,0)),Y=Math.round(Phaser.Math.Clamp(180-s.y,-240,0))
  g.save();g.translate(X,Y);g.drawImage(village,0,0,1000,600)
- chimney();pine(500,476,54)
+ chimney();pine(500,476,54);forest()
  daylight()
  if(moving)track(0,s.x,s.y,dir)
  let near=-1
@@ -229,10 +398,30 @@ function world(dx,dy,dt){
    }
    x+=remaining/spacing*(i?32:-32)
    y+=remaining/spacing*12
-   if(moving&&!remaining)track(i+1,x,y,d)
-   dog(i,x,y,d,moving,1,X,Y)
+   const phase=(time-entered)%8
+   if(i===1&&phase>3&&phase<5.2&&time-affection[i]>1.65){
+     const angle=(phase-3)*Math.PI*2/2.2
+     x+=16*sin(angle);y+=10*(1-Math.cos(angle))
+     d=facing(Math.cos(angle),sin(angle))
+     track(i+1,x,y,d)
+     dog(i,x,y,d,true,1,X,Y)
+   }else if(!i&&phase>1&&phase<2.6&&time-affection[i]>1.65){
+     sniffSpot??={x,y}
+     const catchUp=clamp((phase-1.58)/1.02)
+     x=sniffSpot.x+(x-sniffSpot.x)*catchUp
+     y=sniffSpot.y+(y-sniffSpot.y)*catchUp
+     const dip=sin(clamp((phase-1)/.67)*Math.PI)
+     g.save();g.translate(x,y);g.translate(-10,-4);g.rotate(.28*dip);g.translate(10,4);g.translate(-x,-y)
+     dog(i,x+dip*sin(phase*18),y,dip>.01?6:d,catchUp>0&&moving,1,X,Y);g.restore()
+     if(catchUp>0&&moving)track(i+1,x,y,d)
+   }else{
+     if(!i)sniffSpot=null
+     if(moving&&!remaining)track(i+1,x,y,d)
+     dog(i,x,y,d,moving,1,X,Y)
+   }
  }
  actor(0,s.x,s.y,dir,moving);g.restore()
+ thought()
  let ready=s.done.every(Boolean)
  spots.forEach(([x,y,n],i)=>{if(i!==3||!ready)return
  if(x+X>42&&x+X<598&&y+Y>74&&y+Y<355)return;let a=x+X-320,b=y+Y-180,r=Math.max(Math.abs(a)/264,Math.abs(b)/115)
@@ -423,6 +612,8 @@ function envelope(x,y){
 function morning(dx,dy,dt){
  const t=time-entered
  g.drawImage(cabin,0,0,640,360)
+ if(mode!=='door')portrait()
+ if(viewing){actor(0,px,py,dir,false,1.38);portrait();return}
  if(mode==='wake'){
    if(t<3.2){
      const sit=clamp((t-2.4)/.8)
@@ -488,7 +679,7 @@ function morning(dx,dy,dt){
    panel(114,12,368,36);label('Toque na porta ou caminhe até ela',298,30,16)
    button('Sair',523,116+sin(t*3)*3,79,()=>count=1)
    hits.push([523,115,112,154,()=>count=1])
-   controls()
+   controls();portrait()
  }
 }
 const scenes={
@@ -597,7 +788,7 @@ function group(t=1){
 }
 function render(dt){
  if(screenHelp)dt=0
- hits=[];time+=dt
+ hits=[];time+=dt;ambience()
  if(bg.naturalWidth)g.drawImage(bg,0,0,640,360)
  let dx=jx+(keys['ArrowRight']?1:0)-(keys['ArrowLeft']?1:0),dy=jy+(keys['ArrowDown']?1:0)-(keys['ArrowUp']?1:0),r=Math.max(1,D(dx,dy))
  dx/=r;dy/=r
@@ -610,6 +801,7 @@ function render(dt){
    button('Reiniciar tudo',510,315,166,()=>resetPrompt=true,navy)
  button(s.paused?'Continuar':s.end?'Rever final':s.outside||s.growth||s.done.some(Boolean)?'Continuar':'Começar',320,315,170,continueGame)
  }else if(['wake','note','surprise','door'].includes(mode))morning(dx,dy,dt)
+ else if(['camera','photo','credits'].includes(mode))album()
  else if(mode==='lights')lightVillage()
  else if(mode==='welcome')shopping()
  else if(mode in scenes){
@@ -644,13 +836,13 @@ function render(dt){
    const accent=i===0||i===lines.length-1
    label(line,320,[20,42,64,86,103,125,142,164,184][i],accent?17:15,accent?gold:white,0,536)
  })
- button('Última missão',320,319,174,()=>go('gift'))
+ button('Tirar foto',320,319,174,()=>go('camera'))
  }else{
  panel(98,20,444,143);label('Missão especial',320,49,23,gold);label('Saia do jogo e vamos abrir nossos presentes',320,81,16);label('embaixo da nossa árvore de Natal.',320,103,16);label('Feliz Natal!',320,134,21,gold)
- button('Salvar foto',234,320,148,()=>{let link=document.createElement('a');link.download='Nosso-Natal.png';link.href=C.toDataURL();link.click()})
+ button('Salvar foto',234,320,148,saveCard)
  button('Jogar de novo',403,320,160,()=>resetGame('home'),navy)
  }}
- if(!['wake','note','surprise','door'].includes(mode))snow()
+ if(!['wake','note','surprise','door','photo','credits','letter'].includes(mode))snow()
  if(mode==='wake'&&time-entered<1)return
  const row=mode==='letter'?205:24
  button(sound?'♫':'×',568,row,43,()=>{sound=!sound;if(!sound)stopEffects()},navy)
@@ -739,7 +931,7 @@ function input(canvas){
  if(!a){a=new AudioContext();loadEffects()}a.resume();canvas.setPointerCapture(e.pointerId)
  let [x,y]=point(e);mx=x;my=y
  for(let [u,v,w,h,f] of hits.slice().reverse())if(Math.abs(x-u)<w/2&&Math.abs(y-v)<h/2){f();tone();return}
- if(mode!=='tree'&&x<200&&y>155){stick=e.pointerId;ox=x;oy=y}
+ if(!viewing&&mode!=='tree'&&x<200&&y>155){stick=e.pointerId;ox=x;oy=y}
  }
  canvas.onpointermove=e=>{[mx,my]=point(e);if(e.pointerId===stick){let r=D(mx-ox,my-oy);jx=r<6?0:(mx-ox)/r;jy=r<6?0:(my-oy)/r}}
  canvas.onpointercancel=canvas.onpointerup=e=>{
