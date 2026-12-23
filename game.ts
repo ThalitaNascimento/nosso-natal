@@ -937,6 +937,10 @@ function group(t=1){
 const controlX=588
 let actions:(()=>void)[]=[]
 function action(text:string,y:number,fn:()=>void,color=red){
+ if(text==='Pular'){
+   actions.push(()=>button(text,48,24,80,fn,navy))
+   return
+ }
  actions.push(()=>{
    const lines=text.length>10?text.split(' '):[text]
    panel(controlX-45,y-20,90,40,color)
