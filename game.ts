@@ -431,6 +431,17 @@ function rescuedDog(targetX,targetY){
  if(t>=back){
    const p=clamp((t-back)/(joca?1.25:1))
    const u=x+(targetX-x)*p,v=y+(targetY-y)*p
+   if(joca&&p===1){
+     if(s.jocaPause?.choice==='no'){
+       const wag=sin(time*23)
+       for(let k=0;k<8;k++){
+         const u=targetX-7-k*(1.1+.45*wag),v=targetY-9-k*(1.2-.64*wag)
+         rect(u-2,v-2,5,5,'#241625');rect(u-1,v-1,3,3,k>5?'#985e3c':'#58414a')
+       }
+     }
+     actor(3,targetX,targetY,6,false)
+     return
+   }
    actor(event.id+2,u,v,facing(targetX-x,targetY-y),true)
    track(event.id+1,u,v,0)
    if(p===1){rescue=null;entered=time-3}
@@ -442,19 +453,12 @@ function rescuedDog(targetX,targetY){
    g.restore()
    return
  }
- const run=clamp(t/1.1),lift=clamp((t-1.15)*5)*clamp((2.65-t)*5)
+ const run=clamp(t/1.1),lift=clamp((t-1.15)*5)
  if(run<1){
    const u=event.x+(x-event.x)*run,v=event.y+(y-event.y)*run
    const heading=facing(x-event.x,y-event.y)
    actor(3,u,v,heading,true);track(2,u,v,heading)
  }else{
-   if(s.jocaPause?.choice==='no'){
-     const wag=sin(time*23)
-     for(let k=0;k<8;k++){
-       const u=x-7-k*(1.1+.45*wag),v=y-9-k*(1.2-.64*wag)
-       rect(u-2,v-2,5,5,'#241625');rect(u-1,v-1,3,3,k>5?'#985e3c':'#58414a')
-     }
-   }
    actor(3,x,y,6,false)
    if(lift>0){
      // Raised hind paw and a short arc toward the base of the bush.
@@ -559,24 +563,25 @@ function pauseDialogue(top:number){
  }
  if(pause.done){
    action('Continuar',330,()=>{
-     event.returnAt=time-event.start
+     rescue=null;trail=[];entered=time
      s.jocaPause=null
      save()
    })
  }else if(!pause.choice){
    const choose=(choice:'yes'|'no')=>{
      pause.choice=choice
+     event.returnAt=time-event.start
      event.choiceAt=time
      save()
    }
-   action('Sim',230,()=>choose('yes'))
-   action('Não',280,()=>choose('no'),navy)
+   button('Sim',246,top+91,98,()=>choose('yes'))
+   button('Não',354,top+91,98,()=>choose('no'),navy)
  }
 }
 function world(dx,dy,dt){
  if(!rescue&&s.jocaPause){
    const {bx,by}=s.jocaPause
-   rescue={id:1,start:time-3,x:s.x,y:s.y,bx,by,choiceAt:s.jocaPause.choice&&!s.jocaPause.done?time:undefined}
+   rescue={id:1,start:time-3,x:s.x,y:s.y,bx,by,returnAt:s.jocaPause.choice?0:undefined,choiceAt:s.jocaPause.choice&&!s.jocaPause.done?time:undefined}
  }
  if(!rescue&&s.afterRescue===1&&(dx||dy))startRescue()
  const age=rescue?time-rescue.start:0
@@ -629,6 +634,14 @@ function world(dx,dy,dt){
    }
    x+=remaining/spacing*(i?32:-32)
    y+=remaining/spacing*12
+   if(talking&&s.jocaPause?.choice){
+     // Gather beside Roberto before the dialogue ends, independent of the old trail.
+     const f=i||elapsed<0?1:clamp(elapsed/.8)
+     const u=s.x+(i?32:-32),v=s.y+12
+     if(i)rescuedDog(u,v)
+     else actor(2,x+(u-x)*f,y+(v-y)*f,f<1?facing(u-x,v-y):0,f<1)
+     continue
+   }
    if(rescue?.id===i){rescuedDog(x,y);continue}
    const phase=s.afterRescue>=0||rescue?0:(time-entered)%8
    if(i===1&&phase>3&&phase<5.2&&time-affection[i]>1.65){
@@ -660,7 +673,12 @@ function world(dx,dy,dt){
  }
  g.restore()
  if(!rescue&&s.afterRescue<0)thought()
- if(talking){pauseDialogue(Math.min(rescue!.by+Y,s.y+Y-40)<104?231:12);return}
+ if(talking){
+   // Reserve space for the full bush and the dogs, including their feet.
+   const bottom=Math.max(rescue!.by+Y,s.y+Y+12)
+   pauseDialogue(bottom<236?244:10)
+   return
+ }
  let ready=s.done.every(Boolean)
  spots.forEach(([x,y,n],i)=>{if(i!==3||!ready)return
  if(x+X>42&&x+X<598&&y+Y>74&&y+Y<355)return;let a=x+X-320,b=y+Y-180,r=Math.max(Math.abs(a)/264,Math.abs(b)/115)
