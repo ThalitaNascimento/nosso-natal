@@ -18,6 +18,32 @@ function panel(x,y,w,h,c=navy){rect(x+3,y,w-6,h+3,'#101431');rect(x,y+3,w,h-3,'#
 function label(t,x,y,z=14,c=white,edge=0,maxWidth=620,spacing=z<=19?'0.85px':'0.4px'){
  g.letterSpacing=spacing
  g.font=(z<=16&&!edge?'500 ':'700 ')+z+'px "Natal Pixel",sans-serif';g.textAlign='center';g.textBaseline='middle'
+ // Draw the f separately to prevent ligatures and set only its trailing spacing.
+ if(typeof t==='string'&&/fi/i.test(t)){
+   const runs=t.split(/(f)(?=i)/i)
+   g.save()
+   g.textAlign='left'
+   g.fillStyle=c
+   const widths=runs.map((run,i)=>{
+     g.letterSpacing=i%2?'1px':spacing
+     return g.measureText(run).width
+   })
+   const width=widths.reduce((a,b)=>a+b,0)
+   g.translate(x,y)
+   g.scale(Math.min(1,maxWidth/width),1)
+   let left=-width/2
+   runs.forEach((run,i)=>{
+     g.letterSpacing=i%2?'1px':spacing
+     if(edge){
+       g.lineJoin='round';g.strokeStyle=navy;g.lineWidth=edge
+       g.strokeText(run,left,2);g.strokeText(run,left,0)
+     }
+     g.fillText(run,left,0)
+     left+=widths[i]
+   })
+   g.restore()
+   return
+ }
  if(edge){g.lineJoin='round';g.strokeStyle=navy;g.lineWidth=edge;g.strokeText(t,x,y+2);g.strokeText(t,x,y)}
  g.fillStyle=c;g.fillText(t,x,y,maxWidth)
 }
@@ -1101,8 +1127,7 @@ function action(text:string,y:number,fn:()=>void,color=red){
  }
  actions.push(()=>{
    const finalButton=text==='Rever final'||text==='Missão final'
-   // Prevent an fi ligature while keeping the natural glyph widths.
-   const lines=finalButton?[text.split(' ')[0],'f\u200cinal']:
+   const lines=finalButton?text.split(' '):
      text==='Jogar de novo'?['Jogar','de novo']:
      text.length>10?text.split(/ (?!.* )/):[text]
    panel(controlX-45,y-20,90,40,color)
